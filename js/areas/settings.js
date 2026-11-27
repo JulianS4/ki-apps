@@ -11,6 +11,41 @@ import * as integ from './cockpit/integrations.js';
 import { banner } from './cockpit/ui.js';
 import { ACCENTS, accentOf, setAccent } from '../core/theme.js';
 
+// Server & Abgleich: set up the Supabase project, sign in, see when the data was last synced.
+const hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${dfmt(d.toISOString().slice(0, 10))} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function cloudSection(ctx) {
+  const s = ctx.cloud ? ctx.cloud.state() : { phase: 'off', msg: '' };
+  const msg = s.msg ? `<p class="note err" aria-live="polite">${esc(s.msg)}</p>` : '<p class="note" aria-live="polite"></p>';
+  let body;
+  if (s.phase === 'off') {
+    body = `<p>Mit einem eigenen Supabase-Server sind deine Daten auf allen Geräten gleich, gesichert und später über die eigene API für andere Tools lesbar. Ohne Server bleibt alles wie bisher nur auf diesem Gerät.</p>
+    <p class="note">In Supabase unter <b>Project Settings → API</b>: die Projekt-URL und den öffentlichen <b>anon</b>- bzw. <b>publishable</b>-Schlüssel – nie den service_role-Schlüssel.</p>
+    <label class="fl" for="cl-url">Projekt-URL</label><input class="tx" id="cl-url" inputmode="url" autocomplete="off" placeholder="https://….supabase.co" value="${esc((s.conn && s.conn.url) || '')}">
+    <label class="fl" for="cl-key">Öffentlicher Schlüssel</label><input class="tx" id="cl-key" autocomplete="off" placeholder="sb_publishable_… oder eyJ…">
+    <div class="tools"><button class="btn pri" type="button" data-a="clconnect">Verbinden</button></div>`;
+  } else if (s.phase === 'login' || s.phase === 'error') {
+    body = `<p>${s.phase === 'error' ? 'Der Server ist eingetragen, aber gerade nicht erreichbar.' : 'Server eingetragen. Melde dich mit dem Nutzer an, den du in Supabase unter Authentication → Users angelegt hast.'}</p>
+    <label class="fl" for="cl-mail">E-Mail</label><input class="tx" id="cl-mail" type="email" autocomplete="username">
+    <label class="fl" for="cl-pw">Passwort</label><input class="tx" id="cl-pw" type="password" autocomplete="current-password">
+    <div class="tools"><button class="btn pri" type="button" data-a="cllogin"${s.busy ? ' disabled' : ''}>${s.busy ? 'Melde an …' : 'Anmelden'}</button><button class="btn" type="button" data-a="clforget">Server entfernen</button></div>`;
+  } else {
+    const wait = s.pending ? ` · ${s.pending} ${s.pending === 1 ? 'Änderung wartet' : 'Änderungen warten'}` : '';
+    body = `<p>Angemeldet als <b>${esc(s.email || '')}</b>. Änderungen werden beim Öffnen, jede Minute und kurz nach jeder Eingabe abgeglichen; offline Erfasstes kommt nach.</p>
+    <p class="note">${s.busy ? 'Gleiche ab …' : s.last ? `Zuletzt abgeglichen ${esc(hm(s.last))}${wait}` : `Noch nicht abgeglichen${wait}`}</p>
+    <div class="tools"><button class="btn pri" type="button" data-a="clsync"${s.busy ? ' disabled' : ''}>Jetzt abgleichen</button><button class="btn" type="button" data-a="clout">Abmelden</button><button class="btn" type="button" data-a="clforget">Server entfernen</button></div>`;
+  }
+  return `<section class="blk prose"><div class="bh"><h2>Server &amp; Abgleich</h2><p>${s.phase === 'on' ? 'verbunden' : s.phase === 'off' ? 'nur dieses Gerät' : 'nicht angemeldet'}</p></div><div class="ex">${body}${msg}</div></section>`;
+}
+function cloudClick(t, ctx) {
+  const c = ctx.cloud, a = t.dataset.a, v = id => { const el = typeof document !== 'undefined' && document.getElementById(id); return el ? el.value : ''; };
+  if (!c) return;
+  if (a === 'clconnect') c.connect(v('cl-url'), v('cl-key'));
+  else if (a === 'cllogin') c.signIn(v('cl-mail'), v('cl-pw'));
+  else if (a === 'clsync') c.syncNow();
+  else if (a === 'clout') c.signOut();
+  else if (a === 'clforget') c.forget();
+}
+
 // Darstellung: the accent colour, one round swatch per choice.
 const look = ctx => { const cur = accentOf(ctx.store); return `<section class="blk prose"><div class="bh"><h2>Darstellung</h2><p>Akzentfarbe</p></div><div class="ex"><div class="swatches" role="group" aria-label="Akzentfarbe">${ACCENTS.map(([k, l, c]) => `<button type="button" class="sw" data-a="accent" data-v="${k}" aria-pressed="${k === cur}" aria-label="Akzentfarbe ${l}" style="--sw:${c}"><i></i><span>${l}</span></button>`).join('')}</div><p class="note">Färbt Knöpfe, Ringe, Leuchten und die Muskelfigur. Gilt für dieses Gerät.</p></div></section>`; };
 
@@ -96,8 +131,8 @@ const INVALID = 'Keine gültige Backup-Datei';
 export function render(route, ctx) {
   const n = Object.keys(ctx.store.get('train.sess', {}) || {}).length, last = ctx.store.get('meta.lastBackup');
   return `${banner(ctx)}<div class="hero" style="grid-template-columns:1fr"><div><h1>Einstellungen</h1><p class="m">${arenaOnly(ctx.store) ? 'Backup, Arena und Einrichtung.' : 'Backup, Daten, Integrationen und Einrichtung – alles an einem Ort.'}</p></div></div>
-  ${look(ctx)}<section class="blk prose"><div class="bh"><h2>Backup</h2><p>${n} Trainingseinheiten · ${last ? 'letztes ' + dfmt(last) : 'noch keins'}</p></div>
-  <div class="ex" style="--c:var(--k-core)"><p>Alles liegt nur auf diesem Gerät, ohne Konto und ohne Cloud. Speicher ab und zu ein Backup, z. B. in die Dateien-App oder iCloud Drive.</p>
+  ${arenaOnly(ctx.store) ? '' : cloudSection(ctx)}${look(ctx)}<section class="blk prose"><div class="bh"><h2>Backup</h2><p>${n} Trainingseinheiten · ${last ? 'letztes ' + dfmt(last) : 'noch keins'}</p></div>
+  <div class="ex" style="--c:var(--k-core)"><p>${ctx.cloud && ctx.cloud.state().phase === 'on' ? 'Deine Daten liegen auf diesem Gerät und auf deinem Server. Ein Backup als Datei schadet trotzdem nicht. Speicher' : 'Alles liegt nur auf diesem Gerät, ohne Konto und ohne Cloud. Speicher'} ab und zu ein Backup, z. B. in die Dateien-App oder iCloud Drive.</p>
   <p class="note">Umzug aus der alten Hybrid-Training-App: dort „Backup speichern“, hier „Backup laden“.</p>${arenaConn(ctx) ? '<p class="note">Das Backup enthält auch deinen Arena-Zugang.</p>' : ''}
   <p class="note"><label class="wph"><input type="checkbox" id="withPhotos"${withPhotos ? ' checked' : ''}> mit Fotos</label> <span id="photoSize"></span></p>
   <div class="tools"><button class="btn pri" data-a="export" type="button">Backup speichern</button><label class="btn" for="imp" style="display:inline-flex;align-items:center">Backup laden<input id="imp" type="file" accept="application/json,.json" style="display:none"></label></div>
@@ -132,6 +167,7 @@ export function mount(root, route, ctx) {
 // Nothing waits between the tap and the download.
 export function onClick(e, route, ctx) {
   const at = e.target.closest('[data-a]');
+  if (at && at.dataset && /^cl(connect|login|sync|out|forget)$/.test(at.dataset.a)) { cloudClick(at, ctx); return; }
   if (at && at.dataset && at.dataset.a === 'accent') { setAccent(ctx.store, at.dataset.v); if (ctx.rerender) ctx.rerender(); return; }
   if (at && at.dataset && integ.ACTIONS.includes(at.dataset.a)) return integ.onClick(e, route, ctx);
   if (at && at.dataset && at.dataset.a && at.dataset.a !== 'export') return arenaClick(at, ctx);

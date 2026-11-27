@@ -1,6 +1,8 @@
 // Life OS shell: routing, navigation, shared context, delegated events, offline cache.
 import { createStore, pickBackend } from './core/store.js';
 import { applyAccent } from './core/theme.js';
+import { track } from './core/sync.js';
+import { createCloud } from './core/cloud.js';
 import { parseRoute } from './core/routes.js';
 import { runMigrations } from './core/migrate.js';
 import * as settings from './areas/settings.js';
@@ -32,11 +34,13 @@ const { backend, persistent } = pickBackend(() => window.localStorage);
 
 const AREAS = { training, recovery, food, routines, body, arena, settings, cockpit, finance, school, projects, agents, notes, integrations, import: importPage, calendar, goals };
 const TITLES = { training: 'Training', recovery: 'Recovery', food: 'Ernährung', routines: 'Routinen', body: 'Gesundheit', arena: 'Arena' };
-let toastT = null, current = null, needs = false, rzT = null;
+let toastT = null, current = null, needs = false, rzT = null, syncT = null;
+const raw = createStore(backend);
 const pos = {};
 
 const ctx = {
-  store: createStore(backend),
+  // every change to area data is noted and synced a few seconds later (when a server is set up)
+  store: track(raw, () => Date.now(), () => { clearTimeout(syncT); syncT = setTimeout(() => ctx.cloud.syncNow(), 4000); }),
   now: () => new Date(),
   prevHash: null,
   rerender: () => render(),
@@ -129,13 +133,18 @@ addEventListener('resize', () => {
 
 // Home-screen apps resume without reloading: redraw so "Heute" and the
 // training day follow the clock instead of showing this morning's state.
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); ctx.cloud.syncNow(); } });
+addEventListener('pagehide', () => ctx.cloud.syncNow());
+setInterval(() => { if (!document.hidden) ctx.cloud.syncNow(); }, 60000);
 setInterval(() => { if (!document.hidden && current && (current.route.area === 'cockpit' || current.route.area === 'calendar')) render(); }, 60000);
 
+// The server (if set up): settings redraw on each step; pulled changes reload the areas.
+ctx.cloud = createCloud({ raw, onChange: () => { if (current && current.route.area === 'settings') render(); }, reloadAll: () => { ctx.reloadAll(); render(); } });
 runMigrations(ctx.store);
 applyAccent(ctx.store);
 if (training.init) training.init(ctx);
 if (recovery.init) recovery.init(ctx);
 render();
+ctx.cloud.boot();
 if (!persistent) ctx.setStatus('Speichern nicht möglich – privater Modus? Einträge gehen beim Schließen verloren.');
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
