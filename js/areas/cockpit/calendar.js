@@ -8,6 +8,7 @@ import * as db from './db.js';
 import { taskGroups, nextBilling, fmtMoney } from './logic.js';
 import { PREP, label } from './data.js';
 import { banner, hero, today, common, target, onNavigateCommon, mountCommon } from './ui.js';
+import { gcalOn, gcalTime, gcalAt } from './gcal.js';
 
 // The seven days of the week that holds `day`, Monday first.
 export function weekDays(day) {
@@ -35,6 +36,7 @@ export function render(route, ctx) {
   const cards = days.map(({ k, d }, i) => {
     const tr = plan.days && plan.days[i], rest = !tr || tr.type === 'ruhe';
     const items = [
+      ...gcalOn(ctx, d).map(e => ev('ev-cal', e.t, [gcalTime(e, d), e.ort].filter(Boolean).join(' · '))),
       ...exams.filter(e => e.d === d).map(e => ev('ev-exam', `Klassenarbeit ${e.subj}`, [e.time, e.place, `Vorbereitung: ${label(PREP, e.prep)}`].filter(Boolean).join(' · '), '#ausbildung')),
       ...open.filter(x => x.due === d).map(x => ev('ev-task', x.text, x.where ? `Aufgabe · ${x.where}` : 'Aufgabe', x.href || '#aufgaben')),
       ...billed.filter(x => x.d === d).map(x => ev('ev-sub', x.s.name, `Abbuchung ${fmtMoney(x.s.amt, x.s.cur)}`, '#finanzen/abos')),
@@ -50,7 +52,7 @@ export function render(route, ctx) {
   <div class="pact wnav">${go(addDays(mon, -7), '‹ Vorwoche')}${go('', 'Diese Woche', thisWeek ? 'btn sm on' : 'btn sm')}${go(addDays(mon, 7), 'Nächste Woche ›')}</div>
   ${thisWeek ? nowCards(ctx) : ''}
   <div class="cweek">${cards}</div>
-  <p class="note">Klassenarbeiten, Aufgaben und Abos kommen aus Life OS; der Tagesablauf aus deiner Wochenroutine.</p>`;
+  <p class="note">Klassenarbeiten, Aufgaben und Abos kommen aus Life OS${gcalAt(ctx) ? `, Termine aus deinem Google Kalender (abgeglichen ${esc(new Date(gcalAt(ctx)).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))})` : ''}; der Tagesablauf aus deiner Wochenroutine.</p>`;
 }
 export function onClick(e, route, ctx) { const t = target(e); if (t) common(t, ctx); }
 export function onNavigate() { onNavigateCommon(); }

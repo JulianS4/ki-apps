@@ -15,7 +15,7 @@
 
 const AREAS = [
   ['aufgaben', 'Aufgaben & Projekte', ['cx.tasks', 'cx.projects', 'cx.ptasks', 'cx.log']],
-  ['kalender', 'Kalender & Routinen', ['cx.exams', 'cx.subs', 'rout.days', 'rout.steps', 'rout.pack']],
+  ['kalender', 'Kalender & Routinen', ['cx.gcal', 'cx.exams', 'cx.subs', 'rout.days', 'rout.steps', 'rout.pack']],
   ['ziele', 'Ziele & Rückblicke', ['cx.pillars']],
   ['finanzen', 'Finanzen & Investments', ['cx.accounts', 'cx.tx', 'cx.cats', 'cx.subs', 'cx.budgets', 'cx.fingoal']],
   ['arbeit', 'Arbeit & Lernen', ['cx.depts', 'cx.exams', 'cx.stasks']],
@@ -86,6 +86,7 @@ async function today(db, uid, scopes, now) {
   const termine = [];
   if (canRead(scopes, 'arbeit') || canRead(scopes, 'kalender')) for (const e of arr(get('cx.exams'))) if (isDay(e.d) && e.d >= d && e.d <= addDays(d, 14)) termine.push({ datum: e.d, titel: `Klassenarbeit ${e.subj || ''}`.trim(), uhrzeit: e.time || null });
   if (canRead(scopes, 'finanzen') || canRead(scopes, 'kalender')) for (const s of arr(get('cx.subs'))) if (isDay(s.next) && s.next >= d && s.next <= week && s.status !== 'gekuendigt') termine.push({ datum: s.next, titel: `Abo ${s.name || ''}`.trim(), betrag_cent: s.amt ?? null });
+  if (canRead(scopes, 'kalender')) for (const e of arr(obj(get('cx.gcal')).events)) if (e && e.s && e.s.slice(0, 10) <= week && (e.e || e.s).slice(0, 10) >= d) termine.push({ datum: e.s.slice(0, 10), titel: e.t, uhrzeit: e.ganz ? null : e.s.slice(11, 16), bis: e.ganz ? e.e : e.e.slice(11, 16), ...(e.ort ? { ort: e.ort } : {}) });
   if (termine.length || canRead(scopes, 'kalender')) out.termine = termine.sort((a, b) => (a.datum < b.datum ? -1 : 1));
   if (canRead(scopes, 'training')) {
     const plan = obj(get('train.plan')), day = arr(plan.days).find(x => x && x.id === out.wochentag);
@@ -373,6 +374,136 @@ async function notionSnapshot(token, f, now) {
   return snap;
 }
 
+// ---- Google Kalender through its secret iCal address: events from a week back to two months ahead ----
+const TZ = 'Europe/Berlin';
+const pad = n => String(n).padStart(2, '0');
+function tzOffset(ms, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    .formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000;
+}
+function wallToUtc(w, tz) {
+  const guess = Date.UTC(w.y, w.m - 1, w.d, w.h, w.mi, w.s);
+  let ms = guess - tzOffset(guess, tz);
+  ms = guess - tzOffset(ms, tz);
+  return ms;
+}
+const berlin = ms => { const o = tzOffset(ms, TZ), d = new Date(ms + o); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
+const isoDay = w => `${w.y}-${pad(w.m)}-${pad(w.d)}`;
+const dayMs = w => Date.UTC(w.y, w.m - 1, w.d);
+const fromDayMs = ms => { const d = new Date(ms); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), h: 0, mi: 0, s: 0 }; };
+const unesc = v => v.replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1');
+// a date or date-time property → { w: wall parts, date: bool, tz }
+function when(prop) {
+  if (!prop) return null;
+  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(prop.value.trim());
+  if (!m) return null;
+  const w = { y: +m[1], m: +m[2], d: +m[3], h: +(m[4] || 0), mi: +(m[5] || 0), s: +(m[6] || 0) };
+  if (!m[4] || prop.params.VALUE === 'DATE') return { w, date: true };
+  return { w, date: false, tz: m[7] ? 'UTC' : prop.params.TZID || TZ };
+}
+const utcOf = t => (t.date ? dayMs(t.w) : t.tz === 'UTC' ? Date.UTC(t.w.y, t.w.m - 1, t.w.d, t.w.h, t.w.mi, t.w.s) : wallToUtc(t.w, t.tz));
+function readProps(lines) {
+  const props = {};
+  for (const line of lines) {
+    let q = false, i = 0;
+    for (; i < line.length; i++) { if (line[i] === '"') q = !q; else if (line[i] === ':' && !q) break; }
+    const [name, ...ps] = line.slice(0, i).split(';'), params = {};
+    for (const x of ps) { const [k, v = ''] = x.split('='); params[k.toUpperCase()] = v.replace(/^"|"$/g, ''); }
+    (props[name.toUpperCase()] = props[name.toUpperCase()] || []).push({ params, value: line.slice(i + 1) });
+  }
+  return props;
+}
+const WD = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+function durationMs(v) {
+  const m = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(v || '');
+  if (!m) return 0;
+  return (m[1] === '-' ? -1 : 1) * (((+m[2] || 0) * 7 + (+m[3] || 0)) * 864e5 + (+m[4] || 0) * 36e5 + (+m[5] || 0) * 6e4 + (+m[6] || 0) * 1e3);
+}
+// The start wall times of a repeating event, in the event's own time zone, up to `endMs` (UTC).
+function expand(start, rule, endMs, tz) {
+  const r = Object.fromEntries(rule.split(';').map(x => x.split('=')).map(([k, v]) => [k.toUpperCase(), v]));
+  const freq = r.FREQ, step = Math.max(1, +r.INTERVAL || 1), count = r.COUNT ? +r.COUNT : Infinity;
+  const until = r.UNTIL ? when({ value: r.UNTIL, params: {} }) : null;
+  const untilMs = until ? (until.date ? dayMs(until.w) + 864e5 - 1 : utcOf({ ...until, tz: until.tz || tz })) : Infinity;
+  const byday = (r.BYDAY || '').split(',').filter(Boolean).map(x => { const m = /^([+-]?\d+)?([A-Z]{2})$/.exec(x); return m ? { n: m[1] ? +m[1] : 0, wd: WD.indexOf(m[2]) } : null; }).filter(Boolean);
+  const bymd = (r.BYMONTHDAY || '').split(',').filter(Boolean).map(Number);
+  const out = [], s0 = dayMs(start.w), toMs = w => (start.date ? dayMs(w) : utcOf({ w, date: false, tz }));
+  const take = ms => { const w = { ...fromDayMs(ms), h: start.w.h, mi: start.w.mi, s: start.w.s }; return w; };
+  let n = 0;
+  const push = w => { if (dayMs(w) < s0) return true; const u = toMs(w); if (u > untilMs || n >= count || u > endMs) return false; n++; out.push(w); return true; };
+  for (let i = 0, guard = 0; guard < 3000; i += step, guard++) {
+    let cands = [];
+    if (freq === 'DAILY') cands = [take(s0 + i * 864e5)];
+    else if (freq === 'WEEKLY') {
+      const mon = s0 - ((new Date(s0).getUTCDay() + 6) % 7) * 864e5 + i * 7 * 864e5;
+      const wds = byday.length ? byday.map(b => b.wd) : [new Date(s0).getUTCDay()];
+      cands = [...new Set(wds)].map(wd => mon + ((wd + 6) % 7) * 864e5).sort((a, b) => a - b).map(take);
+    } else if (freq === 'MONTHLY' || freq === 'YEARLY') {
+      const y = start.w.y + (freq === 'YEARLY' ? i : Math.floor((start.w.m - 1 + i) / 12)), mo = freq === 'YEARLY' ? start.w.m : ((start.w.m - 1 + i) % 12) + 1;
+      const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+      let days = [];
+      if (byday.length && freq === 'MONTHLY') {
+        for (const b of byday) {
+          const all = [];
+          for (let d = 1; d <= last; d++) if (new Date(Date.UTC(y, mo - 1, d)).getUTCDay() === b.wd) all.push(d);
+          if (!b.n) days.push(...all); else { const d = b.n > 0 ? all[b.n - 1] : all[all.length + b.n]; if (d) days.push(d); }
+        }
+      } else if (bymd.length) days = bymd.map(d => (d < 0 ? last + 1 + d : d)).filter(d => d >= 1 && d <= last);
+      else if (start.w.d <= last) days = [start.w.d];
+      cands = [...new Set(days)].sort((a, b) => a - b).map(d => take(Date.UTC(y, mo - 1, d)));
+    } else return [start.w];
+    for (const w of cands) if (!push(w)) return out;
+  }
+  return out;
+}
+// iCal text → events overlapping the days from..to (Berlin), sorted:
+// { id, t: title, s: start, e: end, ganz?: true for all-day, ort? } – times as YYYY-MM-DDTHH:MM in Berlin.
+export function parseIcs(text, from, to) {
+  const lines = String(text || '').replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
+  const blocks = [];
+  for (let i = 0, cur = null; i < lines.length; i++) {
+    if (lines[i] === 'BEGIN:VEVENT') cur = [];
+    else if (lines[i] === 'END:VEVENT' && cur) { blocks.push(readProps(cur)); cur = null; } else if (cur) cur.push(lines[i]);
+  }
+  const fromMs = Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1, +from.slice(8, 10)) - 2 * 864e5, endMs = Date.UTC(+to.slice(0, 4), +to.slice(5, 7) - 1, +to.slice(8, 10)) + 2 * 864e5;
+  const val = (p, k) => (p[k] && p[k][0] ? p[k][0] : null);
+  const moved = new Map(), out = [];
+  for (const p of blocks) { const rid = when(val(p, 'RECURRENCE-ID')); if (rid) moved.set(`${(val(p, 'UID') || {}).value}|${utcOf(rid)}`, true); }
+  for (const p of blocks) {
+    if (/^CANCELLED$/i.test((val(p, 'STATUS') || {}).value || '')) continue;
+    const st = when(val(p, 'DTSTART'));
+    if (!st) continue;
+    const uid = (val(p, 'UID') || {}).value || 'x', title = unesc((val(p, 'SUMMARY') || {}).value || '(ohne Titel)').trim(), ort = unesc((val(p, 'LOCATION') || {}).value || '').trim();
+    const tz = st.tz && st.tz !== 'UTC' ? st.tz : TZ;
+    const en = when(val(p, 'DTEND'));
+    const dur = en ? utcOf(en) - utcOf(st) : val(p, 'DURATION') ? durationMs(val(p, 'DURATION').value) : st.date ? 864e5 : 0;
+    const rule = val(p, 'RRULE'), isOverride = !!val(p, 'RECURRENCE-ID');
+    const ex = new Set((p.EXDATE || []).flatMap(x => x.value.split(',').map(v => when({ value: v, params: x.params }))).filter(Boolean).map(utcOf));
+    const starts = rule && !isOverride ? expand(st, rule.value, endMs, tz) : [st.w];
+    for (const w of starts) {
+      const u = st.date ? dayMs(w) : st.tz === 'UTC' && !rule ? utcOf(st) : utcOf({ w, date: false, tz: st.tz || TZ });
+      if (ex.has(u) || (!isOverride && rule && moved.has(`${uid}|${u}`))) continue;
+      if (u + Math.max(dur, 1) <= fromMs || u > endMs) continue;
+      let s, e;
+      if (st.date) { s = isoDay(w); e = isoDay(fromDayMs(dayMs(w) + Math.max(864e5, dur) - 864e5)); } else { s = berlin(u); e = berlin(u + dur); }
+      if (e.slice(0, 10) < from || s.slice(0, 10) > to) continue;
+      out.push({ id: `${uid}@${s}`, t: title, s, e, ...(st.date ? { ganz: true } : {}), ...(ort ? { ort } : {}) });
+      if (out.length > 3000) break;
+    }
+  }
+  return out.sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : a.t.localeCompare(b.t)));
+}
+async function calendarEvents(url, f, now) {
+  if (!/^https:\/\//.test(url)) throw new ApiError(400, 'GCAL_ICS_URL muss mit https:// beginnen.');
+  const r = await f(url, { headers: { accept: 'text/calendar' } });
+  if (!r.ok) throw new ApiError(502, `Google Kalender antwortet nicht (${r.status}) – ist die geheime iCal-Adresse noch gültig?`);
+  const text = await r.text();
+  if (!/BEGIN:VCALENDAR/.test(text)) throw new ApiError(502, 'Unter GCAL_ICS_URL liegt kein Kalender (iCal).');
+  const today = berlinDay(now);
+  return parseIcs(text, addDays(today, -7), addDays(today, 60));
+}
+
 async function runSync(db, who, env, f, now) {
   if (!who.scopes.includes('sync')) throw new ApiError(403, 'Dieser Schlüssel darf den Abgleich nicht starten (Recht „sync“).');
   const out = {};
@@ -383,6 +514,14 @@ async function runSync(db, who, env, f, now) {
       out.notion = { ok: true, zeilen: Object.fromEntries(SOURCES.map(([k]) => [k, snap[k].length])) };
     } catch (e) { out.notion = { ok: false, fehler: e instanceof ApiError ? e.message : 'Notion: unerwarteter Fehler.' }; if (!(e instanceof ApiError)) console.error(e); }
   } else out.notion = { ok: false, fehler: 'NOTION_TOKEN ist in Supabase nicht gesetzt.' };
+  if (env.GCAL_ICS_URL) {
+    try {
+      const events = await calendarEvents(env.GCAL_ICS_URL, f, now);
+      const [old] = await db.read(who.user_id, ['cx.gcal']);
+      if (!old || JSON.stringify(old.value && old.value.events) !== JSON.stringify(events)) await replace(db, who.user_id, 'cx.gcal', () => ({ at: now.toISOString(), events }));
+      out.kalender = { ok: true, termine: events.length };
+    } catch (e) { out.kalender = { ok: false, fehler: e instanceof ApiError ? e.message : 'Kalender: unerwarteter Fehler.' }; if (!(e instanceof ApiError)) console.error(e); }
+  } else out.kalender = { ok: false, fehler: 'GCAL_ICS_URL ist in Supabase nicht gesetzt.' };
   return out;
 }
 

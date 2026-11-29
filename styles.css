@@ -1176,3 +1176,4 @@ details.tdone>summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8p
 .akscopes .akck input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--ac)}
 .akfresh{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
 .tx.mono{font-family:var(--mono);font-size:12px}
+.ev.ev-cal{border-left-color:rgb(64 196 255/.85)}

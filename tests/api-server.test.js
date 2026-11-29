@@ -225,3 +225,12 @@ test('Claude changes the nutrition plan: dishes and supplements, ids kept, unkno
   assert.equal((await s.call('/v1/ernaehrung/plan', { method: 'POST', body: { gerichte: [{ name: 'X', slot: 'nachts', days: 'wt', g: 1 }] } })).status, 400);
   assert.equal((await s.call('/v1/ernaehrung/plan', { method: 'POST', body: {} })).status, 400);
 });
+
+test('today for Claude includes the Google Kalender events of the next days', async () => {
+  const { db, call } = await setup();
+  db.row('u1', 'cx.gcal', { at: 'x', events: [{ id: 'g1', t: 'Zahnarzt', s: '2026-11-30T09:30', e: '2026-11-30T10:15', ort: 'Praxis' }, { id: 'g2', t: 'Weit weg', s: '2027-01-30T09:00', e: '2027-01-30T10:00' }] });
+  const r = await json(await call('/v1/heute'));
+  const z = r.body.termine.find(t => t.titel === 'Zahnarzt');
+  assert.deepEqual(z, { datum: '2026-11-30', titel: 'Zahnarzt', uhrzeit: '09:30', bis: '10:15', ort: 'Praxis' });
+  assert.ok(!r.body.termine.some(t => t.titel === 'Weit weg'));
+});

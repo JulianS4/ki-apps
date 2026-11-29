@@ -2,6 +2,7 @@
 // with its own measure (rings, pill bars, a mini knowledge graph). Every figure
 // names its source; each tile leads to its area for the details.
 import { esc } from '../../core/html.js';
+import { gcalOn, gcalTime } from './gcal.js';
 import { dfmt, dshort, dayIdx, DAYS, DN, ds, monday } from '../../core/dates.js';
 import { nowNext } from '../../core/schedule.js';
 import * as db from './db.js';
@@ -57,6 +58,9 @@ function agenda(ctx, t) {
   if (fd && fd.dinner) out.push(row('food', 'Abendessen: 30–40 g Protein + Kohlenhydrate', 'Gerichte ansehen', '#ernaehrung'));
   if (fd && fd.mealprep) out.push(row('food', 'Heute Mealprep · Einkaufsliste prüfen', 'Abhaken, was fehlt', '#ernaehrung/einkauf'));
   if (bd && bd.quarter && bd.quarter.done < bd.quarter.total) out.push(row('health', `Quartals-Check fällig · ${bd.quarter.done}/${bd.quarter.total}`, 'Messen, Fotos, Tests abhaken', '#koerper'));
+  // Google Kalender: what is still ahead today
+  const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  for (const e of gcalOn(ctx, t).filter(e => !e.ganz && (e.e || e.s).slice(0, 10) === t ? (e.e || e.s).slice(11, 16) > hm : true).slice(0, 2)) out.push(row('calendar', e.t, [gcalTime(e, t), e.ort].filter(Boolean).join(' · '), '#kalender'));
   const { now: cur, next } = nowNext(now);
   if (cur) out.push(row('calendar', `Jetzt: ${cur.title}`, `bis ${cur.end}`, /^(Morgen|Abend)routine$/.test(cur.title) ? '#routinen/halterung' : '#routinen'));
   else if (next) out.push(row('calendar', `Als Nächstes: ${next.title}`, (next.day === DAYS[dayIdx(now)] ? '' : DN[next.day] + ' ') + next.start, '#routinen'));
