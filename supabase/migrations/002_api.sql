@@ -1,6 +1,10 @@
 -- Life OS · Phase 4: own API keys for other tools (Claude, Shortcuts, scripts).
 -- Run once in Supabase → SQL Editor, after 001_kv.sql. Safe to run again.
 
+-- The server function reads the data with the service role; newer projects do not grant
+-- that role access to new tables by default. Writes go through kv_api_put below.
+grant select on public.kv to service_role;
+
 -- Keys: only a SHA-256 hash is stored; the key itself is shown once in the app.
 create table if not exists public.api_keys (
   id           uuid        primary key default gen_random_uuid(),
