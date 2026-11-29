@@ -56,3 +56,32 @@ test('the page carries the loads for the 3D figure and keeps the drawn figure as
   assert.ok(l.quads.load > 0);
   assert.match(html, /class="mface front"/);
 });
+
+import { bodySdf, bodyMesh, regionAt } from '../js/areas/training/figure3d.js';
+
+test('the body is one smooth surface: inside and outside, human height, symmetric', () => {
+  assert.ok(bodySdf([0, 1.2, 0]) < 0, 'inside the chest');
+  assert.ok(bodySdf([0.5, 1.0, 0]) > 0, 'beside the body');
+  assert.ok(bodySdf([0, 1.66, 0]) < 0, 'inside the head');
+  assert.ok(bodySdf([0.09, 0.4, 0]) < 0, 'inside the shin');
+  assert.ok(bodySdf([0, 0.45, 0]) > 0, 'between the legs');
+  const m = bodyMesh();
+  const n = m.pos.length / 3;
+  assert.ok(n > 5000 && n < 250000, `${n} points`);
+  assert.equal(m.nrm.length, m.pos.length);
+  assert.equal(m.reg.length, n);
+  assert.ok(Math.max(...m.idx) < n);
+  let lo = Infinity, hi = -Infinity, xl = Infinity, xr = -Infinity;
+  for (let i = 0; i < m.pos.length; i += 3) { lo = Math.min(lo, m.pos[i + 1]); hi = Math.max(hi, m.pos[i + 1]); xl = Math.min(xl, m.pos[i]); xr = Math.max(xr, m.pos[i]); }
+  assert.ok(lo < 0.06 && hi > 1.72 && hi < 1.86, `height ${lo}..${hi}`);
+  assert.ok(Math.abs(xl + xr) < 0.02, 'mirrored');
+});
+
+test('muscle regions sit where they belong on the skin', () => {
+  assert.equal(regionAt([0.07, 1.36, 0.11]), 'chest');
+  assert.equal(regionAt([0.035, 1.12, 0.09]), 'abs');
+  assert.equal(regionAt([0.09, 0.7, 0.085]), 'quads');
+  assert.equal(regionAt([0.09, 0.68, -0.085]), 'hamstrings');
+  assert.equal(regionAt([-0.21, 1.43, 0.0]), 'shoulders', 'left side too');
+  assert.equal(regionAt([0, 1.68, 0.1]), null, 'the face is no muscle');
+});
