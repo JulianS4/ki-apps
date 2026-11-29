@@ -59,7 +59,7 @@ function apiSection(ctx) {
   <h3 class="sq">Neuer Schlüssel</h3>
   <label class="fl" for="ak-name">Name</label><input class="tx" id="ak-name" autocomplete="off" maxlength="60" placeholder="z. B. Claude" value="${esc(akDraft.name)}">
   <p class="fl note">Darf lesen</p><div class="akscopes">${box('*:lesen', 'Alles')}${KEY_AREAS.map(([id, l]) => box(id + ':lesen', l)).join('')}</div>
-  <p class="fl note">Darf anlegen</p><div class="akscopes">${KEY_WRITES.map(([v, l]) => box(v, l)).join('')}</div>
+  <p class="fl note">Darf außerdem</p><div class="akscopes">${KEY_WRITES.map(([v, l]) => box(v, l)).join('')}</div>
   <div class="tools"><button class="btn pri" type="button" data-a="akmake">Schlüssel erzeugen</button></div>
   ${k.msg ? `<p class="note err" aria-live="polite">${esc(k.msg)}</p>` : ''}
   <p class="note">Der Server braucht dafür einmal die SQL-Datei <code>002_api.sql</code> und die Funktion <code>lifeos</code> – siehe <a href="${DOCS}" target="_blank" rel="noopener">Anleitung</a>.</p></div></section>`;

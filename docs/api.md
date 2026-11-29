@@ -46,6 +46,8 @@ Claude bekommt diese Werkzeuge:
 | `lifeos_suche` | Notizen, Aufgaben, Projekte durchsuchen |
 | `lifeos_aufgabe_anlegen` | Aufgabe anlegen (Recht „Aufgaben anlegen“) |
 | `lifeos_notiz_anlegen` | Notiz im Wissen anlegen (Recht „Notizen anlegen“) |
+| `lifeos_trainingsplan_setzen` | ganzen Trainingsplan ersetzen (Recht „Trainingsplan ändern“) |
+| `lifeos_ernaehrungsplan_setzen` | Gerichte und/oder Supplements ersetzen (Recht „Ernährungsplan ändern“) |
 
 Beispiele: „Was steht heute an?“, „Was habe ich mir zu Kreatin notiert?“, „Leg mir eine Aufgabe ‚Arzt anrufen‘ für morgen an.“
 
@@ -61,6 +63,9 @@ Basis: `https://<projekt>.supabase.co/functions/v1/lifeos/v1` · Header: `Author
 | `GET /v1/suche?q=…` | Treffer in Notizen, Aufgaben, Projekten |
 | `POST /v1/aufgaben` | `{"text": "…", "faellig": "2026-12-01"}` (Datum optional) |
 | `POST /v1/notizen` | `{"titel": "…", "inhalt": "Markdown", "tags": ["…"]}` |
+| `POST /v1/training/plan` | `{"plan": {"days": [7 Tage …]}}` – ganzer Plan, wie `GET /v1/training` ihn liefert (`train.plan`) |
+| `POST /v1/ernaehrung/plan` | `{"gerichte": […], "supplements": […]}` – eins oder beides, wie in `GET /v1/ernaehrung` |
+| `POST /sync` | Notion und Google Kalender jetzt holen (Recht „Abgleich starten“, für den Zeitplan – siehe [automatik.md](automatik.md)) |
 
 ```
 curl -H "Authorization: Bearer lo_…" https://<projekt>.supabase.co/functions/v1/lifeos/v1/heute
