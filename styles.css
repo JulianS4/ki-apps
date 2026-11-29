@@ -1170,3 +1170,9 @@ details.tdone>summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8p
 @media(prefers-reduced-motion:reduce){.vwave{animation:none}}
 .vrow.bat{grid-template-columns:96px minmax(0,1fr);margin-top:8px}.vrow.bat .amp{margin-top:0}
 .vnote .vedge{fill:var(--ac);filter:drop-shadow(0 0 6px rgb(var(--ac-rgb)/.8))}
+/* API keys in Einstellungen */
+.akscopes{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 8px}
+.akscopes .akck{display:inline-flex;align-items:center;gap:8px;font-size:14px;min-height:36px;cursor:pointer}
+.akscopes .akck input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--ac)}
+.akfresh{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
+.tx.mono{font-family:var(--mono);font-size:12px}

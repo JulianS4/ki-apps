@@ -27,7 +27,7 @@ export const SCHEMAS = {
   pillar: { key: 'pillars', title: 'Säulen-Check-in', fields: [F('d', 'Datum', 'date', REQ), F('week', 'Woche', 'text'), ...['koerper', 'karriere', 'business', 'fokus', 'netzwerk'].map(k => F(k, k, 'int', { min: 0, max: 10 })), F('note', 'Notiz', 'text', { full: 1 })] },
   import: { key: 'imports', title: 'Import', fields: [F('kind', 'Art', 'select', { opts: [['csv', 'CSV'], ['json', 'Life-OS-Datei'], ['vault', 'Obsidian-Vault'], ['claude', 'Life-OS-Import']] }), F('file', 'Datei', 'text'), F('at', 'Am', 'date', REQ), F('n', 'Einträge', 'int', { min: 0, max: 1e7, def: 0 }), F('acc', 'Konto', 'text')] },
 };
-export const SOURCES = ['manuell', 'csv', 'import', 'beispiel', 'vault', 'notion'];
+export const SOURCES = ['manuell', 'csv', 'import', 'beispiel', 'vault', 'notion', 'api'];
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const MAX = { text: 300, long: 20000 };
 const ID = /^[\w-]{1,64}$/; // ids land in attributes and links

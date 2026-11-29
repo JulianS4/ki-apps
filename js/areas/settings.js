@@ -10,6 +10,7 @@ import { esc } from '../core/html.js';
 import * as integ from './cockpit/integrations.js';
 import { banner } from './cockpit/ui.js';
 import { ACCENTS, accentOf, setAccent } from '../core/theme.js';
+import { KEY_AREAS, KEY_WRITES, describeScopes, apiUrls } from '../core/apikeys.js';
 
 // Server & Abgleich: set up the Supabase project, sign in, see when the data was last synced.
 const hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${dfmt(d.toISOString().slice(0, 10))} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -36,6 +37,51 @@ function cloudSection(ctx) {
   }
   return `<section class="blk prose"><div class="bh"><h2>Server &amp; Abgleich</h2><p>${s.phase === 'on' ? 'verbunden' : s.phase === 'off' ? 'nur dieses Gerät' : 'nicht angemeldet'}</p></div><div class="ex">${body}${msg}</div></section>`;
 }
+// API-Schlüssel: keys for Claude and other tools, made here, shown once, revocable.
+const DOCS = 'https://github.com/julians4/ki-apps/blob/main/docs/api.md';
+let akDraft = { name: '', scopes: ['*:lesen'] };
+function apiSection(ctx) {
+  const s = ctx.cloud.state(), k = s.keys || {}, url = (s.conn && s.conn.url) || '';
+  if (k.list == null && ctx.cloud.keys) ctx.cloud.keys.load();
+  const when = iso => (iso ? hm(iso) : '');
+  const rows = (k.list || []).map(x => `<li><div class="nm"><b>${esc(x.name)}</b><small>${esc(x.prefix)}… · ${esc(describeScopes(x.scopes || []))} · ${x.revoked_at ? 'gesperrt ' + esc(when(x.revoked_at)) : x.last_used_at ? 'zuletzt benutzt ' + esc(when(x.last_used_at)) : 'noch nie benutzt'}</small></div>
+    ${x.revoked_at ? '' : `<button class="btn sm red" type="button" data-a="akrevoke" data-id="${esc(x.id)}">Sperren</button>`}</li>`).join('');
+  const fresh = k.fresh ? (() => { const u = apiUrls(url, k.fresh.key); return `<div class="card warn akfresh" role="status"><b>Schlüssel „${esc(k.fresh.name)}“ – Nur jetzt sichtbar</b>
+    <span>Kopier ihn jetzt in das Tool. Life OS speichert nur einen Fingerabdruck davon und kann ihn dir nicht noch einmal zeigen.</span>
+    <label class="fl">Schlüssel</label><div class="frow"><input class="tx mono" readonly value="${esc(k.fresh.key)}" aria-label="API-Schlüssel"><button class="btn" type="button" data-a="akcopy" data-v="${esc(k.fresh.key)}">Kopieren</button></div>
+    <label class="fl">Link für Claude (Connector / MCP)</label><div class="frow"><input class="tx mono" readonly value="${esc(u.mcp)}" aria-label="Link für Claude"><button class="btn" type="button" data-a="akcopy" data-v="${esc(u.mcp)}">Kopieren</button></div>
+    <p class="note">API-Adresse: <code>${esc(u.rest)}</code> mit Header <code>Authorization: Bearer lo_…</code> · <a href="${DOCS}" target="_blank" rel="noopener">Anleitung</a></p>
+    <div class="tools"><button class="btn" type="button" data-a="akdone">Erledigt, ausblenden</button></div></div>`; })() : '';
+  const box = (v, l) => `<label class="akck"><input type="checkbox" name="ak-scope" value="${v}"${akDraft.scopes.includes(v) ? ' checked' : ''}> ${esc(l)}</label>`;
+  return `<section class="blk prose"><div class="bh"><h2>API-Schlüssel</h2><p>${k.list ? `${k.list.filter(x => !x.revoked_at).length} aktiv` : 'lädt …'}</p></div><div class="ex">
+  <p>Damit lesen Claude, Kurzbefehle oder eigene Skripte deine Daten direkt vom Server – und legen auf Wunsch Aufgaben und Notizen an. Jeder Schlüssel hat eigene Rechte und lässt sich einzeln sperren.</p>
+  ${fresh}${rows ? `<ul class="crows card-l">${rows}</ul>` : ''}
+  <h3 class="sq">Neuer Schlüssel</h3>
+  <label class="fl" for="ak-name">Name</label><input class="tx" id="ak-name" autocomplete="off" maxlength="60" placeholder="z. B. Claude" value="${esc(akDraft.name)}">
+  <p class="fl note">Darf lesen</p><div class="akscopes">${box('*:lesen', 'Alles')}${KEY_AREAS.map(([id, l]) => box(id + ':lesen', l)).join('')}</div>
+  <p class="fl note">Darf anlegen</p><div class="akscopes">${KEY_WRITES.map(([v, l]) => box(v, l)).join('')}</div>
+  <div class="tools"><button class="btn pri" type="button" data-a="akmake">Schlüssel erzeugen</button></div>
+  ${k.msg ? `<p class="note err" aria-live="polite">${esc(k.msg)}</p>` : ''}
+  <p class="note">Der Server braucht dafür einmal die SQL-Datei <code>002_api.sql</code> und die Funktion <code>lifeos</code> – siehe <a href="${DOCS}" target="_blank" rel="noopener">Anleitung</a>.</p></div></section>`;
+}
+function apiClick(t, ctx) {
+  const a = t.dataset.a, keys = ctx.cloud && ctx.cloud.keys;
+  if (!keys) return;
+  const doc = typeof document !== 'undefined' ? document : null;
+  if (a === 'akmake') {
+    const name = doc && doc.getElementById('ak-name') ? doc.getElementById('ak-name').value : '';
+    const scopes = doc ? [...doc.querySelectorAll('input[name="ak-scope"]:checked')].map(x => x.value) : [];
+    akDraft = { name, scopes };
+    keys.create(name, scopes).then(k => { if (k) akDraft = { name: '', scopes: ['*:lesen'] }; });
+  } else if (a === 'akrevoke') keys.revoke(t.dataset.id);
+  else if (a === 'akdone') keys.hideFresh();
+  else if (a === 'akcopy') {
+    const v = t.dataset.v;
+    const done = () => { t.textContent = 'Kopiert ✓'; };
+    if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(v).then(done, () => {});
+  }
+}
+
 function cloudClick(t, ctx) {
   const c = ctx.cloud, a = t.dataset.a, v = id => { const el = typeof document !== 'undefined' && document.getElementById(id); return el ? el.value : ''; };
   if (!c) return;
@@ -131,7 +177,7 @@ const INVALID = 'Keine gültige Backup-Datei';
 export function render(route, ctx) {
   const n = Object.keys(ctx.store.get('train.sess', {}) || {}).length, last = ctx.store.get('meta.lastBackup');
   return `${banner(ctx)}<div class="hero" style="grid-template-columns:1fr"><div><h1>Einstellungen</h1><p class="m">${arenaOnly(ctx.store) ? 'Backup, Arena und Einrichtung.' : 'Backup, Daten, Integrationen und Einrichtung – alles an einem Ort.'}</p></div></div>
-  ${arenaOnly(ctx.store) ? '' : cloudSection(ctx)}${look(ctx)}<section class="blk prose"><div class="bh"><h2>Backup</h2><p>${n} Trainingseinheiten · ${last ? 'letztes ' + dfmt(last) : 'noch keins'}</p></div>
+  ${arenaOnly(ctx.store) ? '' : cloudSection(ctx)}${!arenaOnly(ctx.store) && ctx.cloud && ctx.cloud.state().phase === 'on' ? apiSection(ctx) : ''}${look(ctx)}<section class="blk prose"><div class="bh"><h2>Backup</h2><p>${n} Trainingseinheiten · ${last ? 'letztes ' + dfmt(last) : 'noch keins'}</p></div>
   <div class="ex" style="--c:var(--k-core)"><p>${ctx.cloud && ctx.cloud.state().phase === 'on' ? 'Deine Daten liegen auf diesem Gerät und auf deinem Server. Ein Backup als Datei schadet trotzdem nicht. Speicher' : 'Alles liegt nur auf diesem Gerät, ohne Konto und ohne Cloud. Speicher'} ab und zu ein Backup, z. B. in die Dateien-App oder iCloud Drive.</p>
   <p class="note">Umzug aus der alten Hybrid-Training-App: dort „Backup speichern“, hier „Backup laden“.</p>${arenaConn(ctx) ? '<p class="note">Das Backup enthält auch deinen Arena-Zugang.</p>' : ''}
   <p class="note"><label class="wph"><input type="checkbox" id="withPhotos"${withPhotos ? ' checked' : ''}> mit Fotos</label> <span id="photoSize"></span></p>
@@ -168,6 +214,7 @@ export function mount(root, route, ctx) {
 export function onClick(e, route, ctx) {
   const at = e.target.closest('[data-a]');
   if (at && at.dataset && /^cl(connect|login|sync|out|forget)$/.test(at.dataset.a)) { cloudClick(at, ctx); return; }
+  if (at && at.dataset && /^ak(make|revoke|done|copy)$/.test(at.dataset.a)) { apiClick(at, ctx); return; }
   if (at && at.dataset && at.dataset.a === 'accent') { setAccent(ctx.store, at.dataset.v); if (ctx.rerender) ctx.rerender(); return; }
   if (at && at.dataset && integ.ACTIONS.includes(at.dataset.a)) return integ.onClick(e, route, ctx);
   if (at && at.dataset && at.dataset.a && at.dataset.a !== 'export') return arenaClick(at, ctx);

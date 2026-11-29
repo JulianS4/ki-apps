@@ -41,3 +41,7 @@ Vault-Anhänge (die kommen in einem eigenen Schritt in einen privaten Speicher).
   neuere Änderung.
 - Sicherheit: Jede Zeile gehört einem Nutzer; die Datenbank liefert sie nur an diesen Nutzer
   (Row Level Security). Der öffentliche Schlüssel allein öffnet nichts.
+
+## Eigene API
+
+Wie Claude und andere Tools Life OS lesen und Einträge anlegen: [api.md](api.md).

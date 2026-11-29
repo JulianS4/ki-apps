@@ -1,0 +1,179 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHandler, sha256 } from '../supabase/functions/lifeos/index.ts';
+
+// The database as the server function sees it: keys, the kv rows, the server write.
+async function memDb() {
+  const keys = [], kv = new Map(), log = [];
+  let rev = 100;
+  const db = {
+    keys, kv, log, limited: false, conflicts: 0,
+    async auth(hash, method, path) {
+      const k = keys.find(x => x.hash === hash && !x.revoked);
+      if (!k) return { ok: false };
+      log.push({ key: k.id, method, path });
+      return { ok: true, user_id: k.user, key_id: k.id, scopes: k.scopes, limited: db.limited };
+    },
+    async read(uid, list) { return [...kv.values()].filter(r => r.user === uid && list.includes(r.key) && !r.deleted).map(r => ({ key: r.key, value: structuredClone(r.value), rev: r.rev })); },
+    async put(uid, key, value, base) {
+      if (db.conflicts > 0) { db.conflicts--; const cur = kv.get(uid + key); kv.set(uid + key, { ...cur, rev: ++rev }); return null; }
+      const cur = kv.get(uid + key);
+      if (cur && cur.rev !== base) return null;
+      kv.set(uid + key, { user: uid, key, value: structuredClone(value), rev: ++rev });
+      return rev;
+    },
+  };
+  db.row = (user, key, value) => kv.set(user + key, { user, key, value, rev: ++rev });
+  db.addKey = async (plain, user, scopes, revoked = false) => keys.push({ id: 'k' + keys.length, hash: await sha256(plain), user, scopes, revoked });
+  return db;
+}
+
+const BASE = 'https://abc.supabase.co/functions/v1/lifeos';
+const NOW = () => new Date('2026-11-29T09:30:00Z'); // 10:30 in Berlin
+async function setup(scopes = ['*:lesen']) {
+  const db = await memDb(), h = createHandler({ db, now: NOW });
+  await db.addKey('lo_good', 'u1', scopes);
+  await db.addKey('lo_old', 'u1', ['*:lesen'], true);
+  await db.addKey('lo_other', 'u2', ['*:lesen', 'aufgaben:schreiben']);
+  db.row('u1', 'train.sess', { s1: { day: 'so', date: '2026-11-29' } });
+  db.row('u1', 'cx.accounts', [{ id: 'a', name: 'Giro', bal: 1000 }]);
+  db.row('u1', 'cx.tasks', [{ id: 't1', text: 'Steuer machen', due: '2026-11-28', done: false }, { id: 't2', text: 'Fertig', done: true }]);
+  db.row('u1', 'cx.notes', [{ id: 'n1', title: 'Kreatin', body: 'Täglich 5 g, auch an Ruhetagen. Timing egal.', tags: ['training'] }]);
+  db.row('u1', 'cx.exams', [{ id: 'e1', subj: 'Mathe', d: '2026-12-03' }]);
+  db.row('u1', 'food.days', { '2026-11-29': { water: 1500, meals: [{ id: 'm', g: 40 }, { id: 'm2', g: 25 }] } });
+  db.row('u2', 'cx.tasks', [{ id: 'x', text: 'fremd' }]);
+  const call = (path, { key = 'lo_good', method = 'GET', body, headers = {} } = {}) => h(new Request(BASE + path, {
+    method, headers: { ...(key ? { authorization: 'Bearer ' + key } : {}), ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined,
+  }));
+  return { db, call };
+}
+const json = async r => ({ status: r.status, body: await r.json() });
+
+test('without a valid key nothing is read', async () => {
+  const { call } = await setup();
+  assert.equal((await call('/v1/training', { key: null })).status, 401);
+  assert.equal((await call('/v1/training', { key: 'lo_nope' })).status, 401);
+  assert.equal((await call('/v1/training', { key: 'lo_old' })).status, 401, 'revoked');
+  const r = await json(await call('/v1/training', { key: null }));
+  assert.match(r.body.fehler, /API-Schlüssel/);
+});
+
+test('an area returns its data, only the owner’s, and only with the right', async () => {
+  const { call } = await setup(['training:lesen', 'aufgaben:lesen']);
+  const r = await json(await call('/v1/training'));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.bereich, 'training');
+  assert.deepEqual(Object.keys(r.body.daten), ['train.sess']);
+  assert.equal((await call('/v1/finanzen')).status, 403);
+  assert.equal((await call('/v1/quatsch')).status, 404);
+  const t = await json(await call('/v1/aufgaben'));
+  assert.ok(!JSON.stringify(t.body).includes('fremd'));
+  const list = await json(await call('/v1'));
+  assert.deepEqual(list.body.bereiche.filter(b => b.lesen).map(b => b.id), ['aufgaben', 'training']);
+});
+
+test('search finds notes and tasks with a short excerpt', async () => {
+  const { call } = await setup();
+  const r = await json(await call('/v1/suche?q=kreatin'));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.treffer[0].art, 'notiz');
+  assert.equal(r.body.treffer[0].titel, 'Kreatin');
+  assert.match(r.body.treffer[0].auszug, /5 g/);
+  assert.equal((await json(await call('/v1/suche?q=steuer'))).body.treffer[0].art, 'aufgabe');
+  assert.equal((await call('/v1/suche')).status, 400);
+});
+
+test('today: open and overdue tasks, exams ahead, protein and water so far', async () => {
+  const { call } = await setup();
+  const r = await json(await call('/v1/heute'));
+  assert.equal(r.body.datum, '2026-11-29');
+  assert.deepEqual(r.body.aufgaben.ueberfaellig.map(t => t.text), ['Steuer machen']);
+  assert.deepEqual(r.body.termine.map(t => t.titel), ['Klassenarbeit Mathe']);
+  assert.deepEqual(r.body.ernaehrung, { protein_g: 65, wasser_ml: 1500 });
+});
+
+test('adding a task needs the write right, checks the input and keeps what is there', async () => {
+  const s = await setup(['*:lesen']);
+  assert.equal((await s.call('/v1/aufgaben', { method: 'POST', body: { text: 'X' } })).status, 403);
+  const { db, call } = await setup(['*:lesen', 'aufgaben:schreiben']);
+  assert.equal((await call('/v1/aufgaben', { method: 'POST', body: { text: '' } })).status, 400);
+  assert.equal((await call('/v1/aufgaben', { method: 'POST', body: { text: 'Arzt anrufen', faellig: '30.11.' } })).status, 400);
+  db.conflicts = 2; // two devices synced in between: the server reads again and still adds
+  const r = await json(await call('/v1/aufgaben', { method: 'POST', body: { text: 'Arzt anrufen', faellig: '2026-11-30' } }));
+  assert.equal(r.status, 201);
+  const tasks = db.kv.get('u1cx.tasks').value;
+  assert.equal(tasks.length, 3);
+  assert.deepEqual({ ...tasks[2], id: 'x', upd: 'x' }, { id: 'x', text: 'Arzt anrufen', due: '2026-11-30', done: false, src: 'api', upd: 'x' });
+  assert.match(tasks[2].id, /^[\w-]{6,64}$/);
+});
+
+test('adding a note', async () => {
+  const { db, call } = await setup(['notizen:schreiben']);
+  const r = await call('/v1/notizen', { method: 'POST', body: { titel: 'Idee', inhalt: 'Morgens zuerst Licht', tags: ['ideen'] } });
+  assert.equal(r.status, 201);
+  const n = db.kv.get('u1cx.notes').value.at(-1);
+  assert.equal(n.title, 'Idee');
+  assert.equal(n.topic, 'ohne');
+  assert.deepEqual(n.tags, ['ideen']);
+  assert.equal(n.src, 'api');
+});
+
+test('too many calls in a minute: 429; every call is logged; CORS for browsers', async () => {
+  const { db, call } = await setup();
+  db.limited = true;
+  assert.equal((await call('/v1/training')).status, 429);
+  assert.ok(db.log.length >= 1);
+  const pre = await call('/v1/training', { key: null, method: 'OPTIONS' });
+  assert.equal(pre.status, 204);
+  assert.match(pre.headers.get('access-control-allow-headers'), /authorization/i);
+});
+
+const rpc = (id, method, params) => ({ body: { jsonrpc: '2.0', id, method, params }, method: 'POST' });
+
+test('MCP for Claude: handshake, tools, a search, key in the header or in the link', async () => {
+  const { call } = await setup();
+  const init = await json(await call('/mcp', rpc(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude' } })));
+  assert.equal(init.body.result.protocolVersion, '2025-06-18');
+  assert.equal(init.body.result.serverInfo.name, 'life-os');
+  assert.equal((await call('/mcp', { ...rpc(undefined, 'notifications/initialized'), body: { jsonrpc: '2.0', method: 'notifications/initialized' } })).status, 202);
+  const tools = await json(await call('/mcp', rpc(2, 'tools/list', {})));
+  const names = tools.body.result.tools.map(t => t.name);
+  assert.deepEqual(names, ['lifeos_ueberblick', 'lifeos_bereich', 'lifeos_suche', 'lifeos_aufgabe_anlegen', 'lifeos_notiz_anlegen']);
+  assert.ok(tools.body.result.tools.every(t => t.inputSchema && t.description));
+  const hit = await json(await call('/mcp/lo_good', { ...rpc(3, 'tools/call', { name: 'lifeos_suche', arguments: { q: 'kreatin' } }), key: null }));
+  assert.match(hit.body.result.content[0].text, /Kreatin/);
+  const denied = await json(await call('/mcp', rpc(4, 'tools/call', { name: 'lifeos_aufgabe_anlegen', arguments: { text: 'x' } })));
+  assert.equal(denied.body.result.isError, true);
+  assert.match(denied.body.result.content[0].text, /Recht/);
+  assert.equal((await call('/mcp', { ...rpc(5, 'tools/list', {}), key: 'lo_nope' })).status, 401);
+  const unknown = await json(await call('/mcp', rpc(6, 'gibtsnicht', {})));
+  assert.equal(unknown.body.error.code, -32601);
+});
+
+test('the function file stays one self-contained file to paste into Supabase', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../supabase/functions/lifeos/index.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /^import .* from '\.\.?\//m, 'no local imports');
+  assert.match(src, /Deno\.serve/);
+  assert.doesNotMatch(src, /service_role.*=.*['"]ey/i, 'no key in the code');
+});
+
+import { pgDb } from '../supabase/functions/lifeos/index.ts';
+test('the database layer talks to PostgREST with the service key, filtered by the owner', async () => {
+  const calls = [], real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { calls.push({ url: String(url), init }); return new Response(JSON.stringify(calls.length === 2 ? [{ key: 'cx.tasks', value: [], rev: 3 }] : 7), { status: 200 }); };
+  try {
+    const db = pgDb('https://abc.supabase.co/', 'sb_secret_xyz');
+    await db.auth('h', 'GET', '/v1');
+    const rows = await db.read('u-1', ['cx.tasks', 'cx.ptasks']);
+    assert.equal(await db.put('u-1', 'cx.tasks', [1], 3), 7);
+    assert.equal(calls[0].url, 'https://abc.supabase.co/rest/v1/rpc/api_auth');
+    assert.deepEqual(JSON.parse(calls[0].init.body), { key_hash: 'h', req_method: 'GET', req_path: '/v1' });
+    assert.equal(calls[0].init.headers.apikey, 'sb_secret_xyz');
+    assert.equal(calls[0].init.headers.authorization, undefined, 'a new-style secret key goes only as apikey');
+    assert.match(decodeURIComponent(calls[1].url), /kv\?select=key,value,rev&deleted=is\.false&user_id=eq\.u-1&key=in\.\("cx\.tasks","cx\.ptasks"\)$/);
+    assert.equal(rows[0].rev, 3);
+    assert.deepEqual(JSON.parse(calls[2].init.body), { uid: 'u-1', k: 'cx.tasks', val: [1], base: 3 });
+    assert.equal(pgDb('https://abc.supabase.co', 'eyJx.y.z') && true, true);
+  } finally { globalThis.fetch = real; }
+});

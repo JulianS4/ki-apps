@@ -20,7 +20,7 @@ export const HIDDEN = '•••• €';
 export const money = (c, cur = 'EUR', mask = false) => (mask && !shown ? HIDDEN : fmtMoney(c, cur));
 export const signed = (c, cur) => (c > 0 ? '+' : '') + fmtMoney(c, cur);
 
-const SRC = { manuell: 'manuell eingetragen', csv: 'CSV-Import', import: 'Datei-Import', beispiel: 'Beispieldaten', vault: 'Obsidian-Vault', notion: 'Notion' };
+const SRC = { manuell: 'manuell eingetragen', csv: 'CSV-Import', import: 'Datei-Import', beispiel: 'Beispieldaten', vault: 'Obsidian-Vault', notion: 'Notion', api: 'über die API' };
 export const srcName = s => SRC[s] || 'manuell eingetragen';
 // "Quelle · Stand": every figure says where it came from and how old it is.
 export function srcLine(src, stand, ctx, { label = 'Stand', warnDays = 0 } = {}) {
