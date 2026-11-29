@@ -234,3 +234,22 @@ test('today for Claude includes the Google Kalender events of the next days', as
   assert.deepEqual(z, { datum: '2026-11-30', titel: 'Zahnarzt', uhrzeit: '09:30', bis: '10:15', ort: 'Praxis' });
   assert.ok(!r.body.termine.some(t => t.titel === 'Weit weg'));
 });
+
+test('the PC script uploads the vault: right needed, checked, stored once per change', async () => {
+  const s0 = await setup(['*:lesen']);
+  const body = { name: 'Second Brain', hash: 'a'.repeat(64), notes: [{ path: '05 Wissen/Kreatin.md', text: '# Kreatin\n5 g täglich' }] };
+  assert.equal((await s0.call('/v1/vault', { method: 'POST', body })).status, 403);
+  const { db, call } = await setup(['vault:schreiben']);
+  const r = await json(await call('/v1/vault', { method: 'POST', body }));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.notizen, 1);
+  const v = db.kv.get('u1cx.inbox.vault');
+  assert.equal(v.value.name, 'Second Brain');
+  assert.equal(v.value.hash, body.hash);
+  assert.deepEqual(v.value.notes, body.notes);
+  const rev = v.rev;
+  assert.equal((await json(await call('/v1/vault', { method: 'POST', body }))).body.unveraendert, true);
+  assert.equal(db.kv.get('u1cx.inbox.vault').rev, rev, 'same vault: no new write');
+  assert.equal((await call('/v1/vault', { method: 'POST', body: { ...body, notes: [{ path: '../x.txt', text: 'x' }] } })).status, 400);
+  assert.equal((await call('/v1/vault', { method: 'POST', body: { ...body, hash: 'kurz' } })).status, 400);
+});

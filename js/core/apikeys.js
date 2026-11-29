@@ -5,7 +5,7 @@
 // The areas a key can read; the same ids as the server function.
 export const KEY_AREAS = [['aufgaben', 'Aufgaben & Projekte'], ['kalender', 'Kalender & Routinen'], ['ziele', 'Ziele & Rückblicke'], ['finanzen', 'Finanzen'],
   ['arbeit', 'Arbeit & Lernen'], ['ernaehrung', 'Ernährung'], ['gesundheit', 'Gesundheit'], ['training', 'Training'], ['recovery', 'Recovery'], ['notizen', 'Wissen'], ['agenten', 'KI-Agents']];
-export const KEY_WRITES = [['aufgaben:schreiben', 'Aufgaben anlegen'], ['notizen:schreiben', 'Notizen anlegen'], ['training:schreiben', 'Trainingsplan ändern'], ['ernaehrung:schreiben', 'Ernährungsplan ändern'], ['sync', 'Abgleich starten (für den Zeitplan)']];
+export const KEY_WRITES = [['aufgaben:schreiben', 'Aufgaben anlegen'], ['notizen:schreiben', 'Notizen anlegen'], ['training:schreiben', 'Trainingsplan ändern'], ['ernaehrung:schreiben', 'Ernährungsplan ändern'], ['sync', 'Abgleich starten (für den Zeitplan)'], ['vault:schreiben', 'Obsidian-Vault hochladen (für den PC)']];
 
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 export function makeKey() {

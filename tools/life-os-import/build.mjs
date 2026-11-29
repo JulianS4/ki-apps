@@ -31,13 +31,15 @@ export function readVault(dir, exclude = []) {
   return { notes, skipped: [...[...out].map(([path, n]) => ({ path, why: /menschen|person/i.test(path) ? 'Notizen über Personen – bewusst ausgelassen' : 'bewusst ausgelassen', n })), ...skipped] };
 }
 
+// Without a snapshot the file has no Notion part, so an import leaves the Notion entries alone
+// (they come from the server by themselves since Paket 3).
 export function buildImport({ snapshot, vault, vaultName = 'Vault', exclude = [], now = new Date() }) {
-  const { notion, skipped } = fromNotion(snapshot);
+  const { notion, skipped } = snapshot ? fromNotion(snapshot) : { notion: null, skipped: [] };
   const v = vault ? readVault(vault, exclude) : null;
   return {
     app: 'life-os-import', v: 1, created: now.toISOString(),
-    sources: { notion: { name: 'Notion', at: snapshot.at || now.toISOString() }, ...(v ? { obsidian: { name: `Obsidian · ${vaultName}`, at: now.toISOString() } } : {}) },
-    notion, skipped,
+    sources: { ...(snapshot ? { notion: { name: 'Notion', at: snapshot.at || now.toISOString() } } : {}), ...(v ? { obsidian: { name: `Obsidian · ${vaultName}`, at: now.toISOString() } } : {}) },
+    ...(notion ? { notion } : {}), skipped,
     ...(v ? { obsidian: { vault: vaultName, notes: v.notes, skipped: v.skipped } } : {}),
   };
 }
@@ -47,11 +49,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const args = {}, a = process.argv.slice(2);
   for (let i = 0; i < a.length; i += 2) (args[a[i].replace(/^--/, '')] = args[a[i].replace(/^--/, '')] || []).push(a[i + 1]);
   const one = k => (args[k] || [])[0];
-  if (!one('snapshot') || !one('out')) { console.error('Aufruf: --snapshot <notion.json> --out <ordner> [--vault <ordner> --name <Vault-Name> --exclude <Ordner> …]'); process.exit(1); }
-  const now = new Date(), file = buildImport({ snapshot: JSON.parse(readFileSync(one('snapshot'), 'utf8')), vault: one('vault'), vaultName: one('name') || 'Vault', exclude: args.exclude || [], now });
+  if ((!one('snapshot') && !one('vault')) || !one('out')) { console.error('Aufruf: --out <ordner> [--snapshot <notion.json>] [--vault <ordner> --name <Vault-Name> --exclude <Ordner> …]'); process.exit(1); }
+  const now = new Date(), file = buildImport({ snapshot: one('snapshot') ? JSON.parse(readFileSync(one('snapshot'), 'utf8')) : null, vault: one('vault'), vaultName: one('name') || 'Vault', exclude: args.exclude || [], now });
   mkdirSync(one('out'), { recursive: true });
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`, target = join(one('out'), `life-os-import-${day}.json`);
   writeFileSync(target, JSON.stringify(file));
   const n = file.notion, o = file.obsidian;
-  console.log(`${target}\nNotion: ${n.accounts.length} Konten · ${n.tx.length} Buchungen · ${Object.keys(n.budgets).length} Budgetposten · ${n.projects.length} Projekte · ${n.log.length} Log · ${n.pillars.length} Check-ins · ${n.notes.length} Seiten\nObsidian: ${o ? o.notes.length : 0} Notizen · ausgelassen: ${o ? o.skipped.map(s => `${s.path} (${s.n})`).join(', ') : '-'}\nNicht übernommen: ${file.skipped.length}\nGröße: ${(JSON.stringify(file).length / 1024).toFixed(0)} KB`);
+  const nLine = n ? `${n.accounts.length} Konten · ${n.tx.length} Buchungen · ${Object.keys(n.budgets).length} Budgetposten · ${n.projects.length} Projekte · ${n.log.length} Log · ${n.pillars.length} Check-ins · ${n.notes.length} Seiten` : 'nicht in der Datei (kommt automatisch vom Server)';
+  console.log(`${target}\nNotion: ${nLine}\nObsidian: ${o ? o.notes.length : 0} Notizen · ausgelassen: ${o ? o.skipped.map(s => `${s.path} (${s.n})`).join(', ') : '-'}\nNicht übernommen: ${file.skipped.length}\nGröße: ${(JSON.stringify(file).length / 1024).toFixed(0)} KB`);
 }

@@ -65,6 +65,7 @@ Basis: `https://<projekt>.supabase.co/functions/v1/lifeos/v1` · Header: `Author
 | `POST /v1/notizen` | `{"titel": "…", "inhalt": "Markdown", "tags": ["…"]}` |
 | `POST /v1/training/plan` | `{"plan": {"days": [7 Tage …]}}` – ganzer Plan, wie `GET /v1/training` ihn liefert (`train.plan`) |
 | `POST /v1/ernaehrung/plan` | `{"gerichte": […], "supplements": […]}` – eins oder beides, wie in `GET /v1/ernaehrung` |
+| `POST /v1/vault` | `{"name", "hash", "notes": [{"path", "text"}]}` – der Vault vom PC-Skript (Recht „Obsidian-Vault hochladen“) |
 | `POST /sync` | Notion und Google Kalender jetzt holen (Recht „Abgleich starten“, für den Zeitplan – siehe [automatik.md](automatik.md)) |
 
 ```

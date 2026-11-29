@@ -50,3 +50,43 @@ test('nothing happens without a snapshot, with a broken one, or while the exampl
   assert.equal(await applyInbox(ctx), null);
   assert.equal(ctx.store.get('cx.accounts'), null);
 });
+
+const vault = (hash, notes) => ({ at: '2026-11-29T15:00:00.000Z', name: 'Second Brain', hash, notes });
+const NOTES = [
+  { path: '05 Wissen/Kreatin.md', text: '# Kreatin\n5 g täglich, auch an Ruhetagen.' },
+  { path: '02 Ziele/Ziel 2027.md', text: '---\ntags: [ziel]\n---\n# Ziel 2027\nFit und frei.' },
+];
+
+test('the vault from the PC script is applied by itself; Notion and the app’s own notes stay', async () => {
+  const ctx = mk();
+  ctx.store.set('cx.notes', [{ id: 'own', title: 'Eigene Notiz', body: 'aus der App', topic: 'ohne', tags: [], src: 'manuell' }]);
+  ctx.store.set('cx.inbox.notion', snap('h1', '2026-11-29T12:00:00.000Z'));
+  await applyInbox(ctx);
+  ctx.store.set('cx.inbox.vault', vault('v1', NOTES));
+  const r = await applyInbox(ctx);
+  assert.ok(r);
+  const notes = ctx.store.get('cx.notes');
+  assert.deepEqual(notes.map(n => n.title).sort(), ['Eigene Notiz', 'Kreatin', 'Ziel 2027']);
+  assert.equal(notes.find(n => n.title === 'Kreatin').src, 'vault');
+  assert.equal(ctx.store.get('cx.accounts')[0].name, 'Giro', 'Notion untouched');
+  assert.equal(ctx.store.get('cx.inbox.vaultdone'), 'v1');
+  assert.equal(ctx.store.get('cx.sources').obsidian.at, '2026-11-29T15:00:00.000Z');
+  assert.equal(await applyInbox(ctx), null, 'same vault again: nothing to do');
+});
+
+test('a note deleted in Obsidian goes, unless it was changed in the app; edits in Obsidian come in', async () => {
+  const ctx = mk();
+  ctx.store.set('cx.inbox.vault', vault('v1', NOTES));
+  await applyInbox(ctx);
+  // changed in the app: the Ziel note
+  const notes = ctx.store.get('cx.notes').map(n => (n.title === 'Ziel 2027' ? { ...n, body: n.body + '\nIn der App ergänzt.' } : n));
+  ctx.store.set('cx.notes', notes);
+  ctx.store.set('cx.inbox.vault', vault('v2', [{ path: '05 Wissen/Kreatin.md', text: '# Kreatin\n3–5 g täglich.' }]));
+  await applyInbox(ctx);
+  const after = ctx.store.get('cx.notes');
+  assert.match(after.find(n => n.title === 'Kreatin').body, /3–5 g/);
+  assert.ok(after.some(n => n.title === 'Ziel 2027'), 'changed in the app: kept although gone from the vault');
+  ctx.store.set('cx.inbox.vault', vault('v3', []));
+  await applyInbox(ctx);
+  assert.ok(!ctx.store.get('cx.notes').some(n => n.title === 'Kreatin'), 'untouched and gone from the vault: removed');
+});

@@ -239,6 +239,26 @@ async function replace(db, uid, k, make) {
   }
   throw new ApiError(409, 'Gerade wird viel abgeglichen – bitte gleich nochmal versuchen.');
 }
+// The Obsidian vault, sent by the script on the PC (tools/vault-sync) when it changed; the app
+// applies it like a vault import. Only Markdown, only relative paths inside the vault.
+async function putVault(db, uid, scopes, b, now) {
+  if (!scopes.includes('vault:schreiben')) throw new ApiError(403, 'Dieser Schlüssel darf den Obsidian-Vault nicht hochladen.');
+  if (typeof b.hash !== 'string' || !/^[0-9a-f]{64}$/.test(b.hash)) throw new ApiError(400, 'hash: SHA-256 des Vaults (64 Hex-Zeichen).');
+  if (!Array.isArray(b.notes) || b.notes.length > 5000) throw new ApiError(400, 'notes: Liste mit höchstens 5000 Notizen.');
+  let size = 0;
+  const notes = b.notes.map((n, i) => {
+    const path = n && typeof n.path === 'string' ? n.path : '';
+    if (!/\.md$/i.test(path) || path.length > 400 || /(^|\/)\.\.(\/|$)|^\/|\\/.test(path)) throw new ApiError(400, `Notiz ${i + 1}: path ist ein relativer Pfad zu einer .md-Datei im Vault.`);
+    if (typeof n.text !== 'string' || n.text.length > 500000) throw new ApiError(400, `${path}: text fehlt oder ist zu lang.`);
+    size += n.text.length;
+    return { path, text: n.text };
+  });
+  if (size > 8e6) throw new ApiError(413, 'Der Vault ist zu groß für einen Abgleich (über 8 MB Text).');
+  const [old] = await db.read(uid, ['cx.inbox.vault']);
+  if (old && old.value && old.value.hash === b.hash) return { unveraendert: true, notizen: notes.length };
+  await replace(db, uid, 'cx.inbox.vault', () => ({ at: now.toISOString(), name: txt(b.name, 80, 'name') || 'Obsidian', hash: b.hash, notes }));
+  return { gespeichert: true, notizen: notes.length };
+}
 async function setTraining(db, uid, scopes, b) {
   if (!canWrite(scopes, 'training')) throw new ApiError(403, 'Dieser Schlüssel hat kein Recht, den Trainingsplan zu ändern.');
   const plan = await replace(db, uid, 'train.plan', old => checkPlan(b.plan, old));
@@ -567,6 +587,7 @@ export function createHandler({ db, now = () => new Date(), env = {}, fetch: f =
       if (req.method === 'GET' && area === 'suche') return reply(200, await search(db, who.user_id, who.scopes, url.searchParams.get('q')));
       if (req.method === 'POST' && area === 'aufgaben' && !extra) return reply(201, { angelegt: await addTask(db, who.user_id, who.scopes, obj(body), t) });
       if (req.method === 'POST' && area === 'notizen' && !extra) return reply(201, { angelegt: await addNote(db, who.user_id, who.scopes, obj(body), t) });
+      if (req.method === 'POST' && area === 'vault' && !extra) return reply(200, await putVault(db, who.user_id, who.scopes, obj(body), t));
       if (req.method === 'POST' && area === 'training' && extra === 'plan') return reply(200, await setTraining(db, who.user_id, who.scopes, obj(body)));
       if (req.method === 'POST' && area === 'ernaehrung' && extra === 'plan') return reply(200, await setFood(db, who.user_id, who.scopes, obj(body)));
       if (req.method === 'GET' && AREA[area] && !extra) {

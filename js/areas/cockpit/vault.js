@@ -142,9 +142,11 @@ const ATT_DB = { name: 'ki-apps-vault', store: 'files' };
 export const ATT_STORE = ATT_DB;
 
 // Writes the preview: notes in one go (all or nothing), then the attachments.
-export async function applyVault(ctx, plan, files, { record = true } = {}) {
+// prune: notes that left the vault go too, unless they were changed here (automatic sync).
+export async function applyVault(ctx, plan, files, { record = true, prune = false } = {}) {
   if (db.isDemo(ctx)) throw new Error(DEMO_NO_IMPORT);
   const today = ds(ctx.now()), byId = new Map(db.list(ctx, 'note').map(n => [n.id, n]));
+  if (prune) for (const n of plan.gone) if (!localChanged(n)) byId.delete(n.id);
   for (const n of plan.add) byId.set(n.id, { ...n, created: n.created || today, upd: today });
   for (const u of plan.update) byId.set(u.old.id, { ...u.note, upd: today });
   const out = [...byId.values()].map(n => cleanItem('note', n)).filter(Boolean);

@@ -34,6 +34,6 @@ test('after a successful sync the app is asked to store missing plans; not after
 });
 
 test('a key can be allowed to change the training and the nutrition plan', () => {
-  assert.deepEqual(KEY_WRITES.map(w => w[0]), ['aufgaben:schreiben', 'notizen:schreiben', 'training:schreiben', 'ernaehrung:schreiben', 'sync']);
+  assert.deepEqual(KEY_WRITES.map(w => w[0]), ['aufgaben:schreiben', 'notizen:schreiben', 'training:schreiben', 'ernaehrung:schreiben', 'sync', 'vault:schreiben']);
   assert.equal(describeScopes(['*:lesen', 'training:schreiben']), 'liest alles · darf Trainingsplan ändern');
 });

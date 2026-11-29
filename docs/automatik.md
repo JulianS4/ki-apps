@@ -43,3 +43,17 @@ Die Pläne liegen jetzt in Life OS. Ändern kannst du sie
 - über Claude: „Tausch im Trainingsplan Nordics gegen Glute Ham Raises“. Dafür braucht der Claude-Schlüssel die Rechte **Trainingsplan ändern** bzw. **Ernährungsplan ändern** – in den Einstellungen einen neuen Schlüssel mit diesen Rechten erzeugen und den Connector damit neu verbinden.
 
 Gleich benannte Übungen behalten ihre Historie. Die Notion-Seiten „Trainingsplan“ und „Ernährungsplan“ werden nicht mehr gelesen – sie sind ab jetzt Archiv.
+
+## Obsidian vom PC
+
+Ein kleines Skript auf deinem PC liest alle 15 Minuten den Vault und schickt ihn an Life OS, wenn sich etwas geändert hat. Die App übernimmt die Notizen dann von selbst. Richtung: Obsidian → Life OS. Notizen, die du in Life OS oder über Claude anlegst, bleiben nur in Life OS. In Obsidian gelöschte Notizen verschwinden auch in der App – außer du hast sie dort geändert.
+
+1. Supabase: die Funktion `lifeos` mit der neuen [`index.ts`](../supabase/functions/lifeos/index.ts) aktualisieren (Code ersetzen → Deploy).
+2. App → **Einstellungen → API-Schlüssel**: neuer Schlüssel „Obsidian PC“, **nur** „Obsidian-Vault hochladen“ anhaken → erzeugen → kopieren.
+3. Auf dem PC im Ordner `ki-apps` eine PowerShell öffnen und starten:
+   ```
+   node tools/vault-sync/sync.mjs --setup
+   ```
+   Es fragt nach der Projekt-Adresse (`https://….supabase.co`), dem Schlüssel, dem Vault-Ordner und den Ordnern, die privat bleiben (vorgeschlagen: `14 Menschen`). Dann schickt es den Vault einmal und richtet auf Wunsch den Zeitplan „Life OS Vault-Abgleich“ ein (alle 15 Minuten, ohne Fenster).
+
+Die Einstellungen mit dem Schlüssel liegen nur auf dem PC unter `%APPDATA%\LifeOS\vault-sync.json`, das Protokoll daneben in `vault-sync.log`. Zeitplan entfernen: `node tools/vault-sync/sync.mjs --remove`. Läuft der PC nicht, holt das Skript beim nächsten Mal alles nach.
