@@ -341,13 +341,15 @@ const ROW = {
 };
 // One row: its page id without dashes plus the filled fields; a row with nothing filled is left out.
 function flatRow(kind, page) {
-  const props = obj(page.properties), raw = ROW[kind](name => propValue(props[name])), out = { id: hex(page.id) };
+  // column names matched without regard to umlaut encoding or case
+  const nk = s => String(s).normalize('NFC').trim().toLowerCase(), props = Object.fromEntries(Object.entries(obj(page.properties)).map(([k, v]) => [nk(k), v]));
+  const raw = ROW[kind](name => propValue(props[nk(name)])), out = { id: hex(page.id) };
   for (const [k, v] of Object.entries(raw)) if (v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)) out[k] = v;
   return Object.keys(out).length > 1 ? out : null;
 }
 async function notionSnapshot(token, f, now) {
   const call = async (path, body) => {
-    const r = await f(NOTION + path, { method: 'POST', headers: { authorization: 'Bearer ' + token, 'notion-version': NOTION_VERSION, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await f(NOTION + path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + token, 'notion-version': NOTION_VERSION, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
     if (r.status === 401) throw new ApiError(502, 'Notion lehnt den Schlüssel ab – NOTION_TOKEN in Supabase prüfen.');
     if (!r.ok) throw new ApiError(502, `Notion antwortet nicht (${r.status}).`);
     return r.json();
@@ -363,10 +365,21 @@ async function notionSnapshot(token, f, now) {
     return out;
   };
   const found = await all('/search', { filter: { property: 'object', value: 'data_source' } });
+  // titles compared without case, spaces and umlaut encoding; columns asked for when the search leaves them out
+  const norm = s => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+  const name = d => plain(d.title) || d.name || '';
+  const cols = async d => { if (!d.properties) { try { d.properties = obj((await call(`/data_sources/${d.id}`)).properties); } catch { d.properties = {}; } } return d.properties; };
   const snap = { at: now.toISOString() };
-  for (const [kind, title, cols] of SOURCES) {
-    const ds = found.find(d => plain(d.title).trim() === title && cols.every(c => c in obj(d.properties)));
-    if (!ds) throw new ApiError(424, `Notion-Datenbank „${title}“ nicht gefunden – in Notion bei der Datenbank ••• → Verbindungen → deine Life-OS-Integration hinzufügen.`);
+  for (const [kind, title, need] of SOURCES) {
+    let ds = null;
+    for (const d of found.filter(x => norm(name(x)) === norm(title))) {
+      const have = Object.keys(await cols(d)).map(norm);
+      if (need.every(c => have.includes(norm(c)))) { ds = d; break; }
+    }
+    if (!ds) {
+      const seen = [...new Set(found.map(name).filter(Boolean))].slice(0, 25).join(', ');
+      throw new ApiError(424, `Notion-Datenbank „${title}“ nicht gefunden – in Notion bei der Datenbank ••• → Verbindungen → deine Life-OS-Integration hinzufügen. Sichtbar sind: ${seen || 'keine Datenbanken'}.`);
+    }
     snap[kind] = (await all(`/data_sources/${ds.id}/query`, {})).map(pg => flatRow(kind, pg)).filter(Boolean);
   }
   // a fingerprint of the rows: the app applies a snapshot only when Notion really changed

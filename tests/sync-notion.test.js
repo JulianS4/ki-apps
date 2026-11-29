@@ -21,7 +21,7 @@ const SOURCES = {
   'ds-log': ['Business Log', { Eintrag: {}, Stunden: {} }, [{ id: 'l1', properties: { Eintrag: P.title('Arbeit'), Datum: P.date('2026-11-21'), Bereich: P.rel('p1'), Stunden: P.num(1.5), Einnahmen: P.num(null), Ausgaben: P.num(10) } }]],
   'ds-pil': ['Säulen-Check-in', { 'Kalender Woche': {}, Körper: {}, Fokus: {} }, [{ id: 'k1', properties: { 'Kalender Woche': P.title('KW 48'), Datum: P.date('2026-11-29'), Körper: P.num(7), Karriere: P.num(6), Business: P.num(5), Fokus: P.num(8), Netzwerk: P.num(4), Notiz: P.text('gut') } }]],
 };
-function notionApi({ missing = [], down = false } = {}) {
+function notionApi({ missing = [], down = false, bare = false, nfd = false } = {}) {
   const calls = [];
   const fetch = async (url, init = {}) => {
     calls.push({ url: String(url), init });
@@ -30,10 +30,13 @@ function notionApi({ missing = [], down = false } = {}) {
     assert.equal(init.headers['notion-version'], '2025-09-03');
     const u = String(url), body = init.body ? JSON.parse(init.body) : {};
     if (u.endsWith('/v1/search')) {
-      const all = Object.entries(SOURCES).filter(([id]) => !missing.includes(id)).map(([id, [title, properties]]) => ({ object: 'data_source', id, title: T(title), properties }));
+      // bare: like Notion's search, without the columns; nfd: umlauts as letter + combining mark
+      const all = Object.entries(SOURCES).filter(([id]) => !missing.includes(id)).map(([id, [title, properties]]) => ({ object: 'data_source', id, title: T(nfd ? title.normalize('NFD') : title), ...(bare ? {} : { properties }) }));
       const page = body.start_cursor ? all.slice(3) : all.slice(0, 3);
       return Response.json({ results: page, has_more: !body.start_cursor, next_cursor: body.start_cursor ? null : 'c2' });
     }
+    const one = /\/v1\/data_sources\/([\w-]+)$/.exec(u);
+    if (one && init.method === 'GET') return Response.json({ object: 'data_source', id: one[1], title: T(SOURCES[one[1]][0]), properties: SOURCES[one[1]][1] });
     const m = /\/v1\/data_sources\/([\w-]+)\/query$/.exec(u);
     if (m) return Response.json({ results: SOURCES[m[1]][2], has_more: false, next_cursor: null });
     return new Response('{}', { status: 404 });
@@ -93,4 +96,18 @@ test('Notion down: an error for Notion, the last snapshot stays', async () => {
 test('only a key with the right "sync" may start it', async () => {
   const { call } = await setup();
   assert.equal((await call('lo_read')).status, 403);
+});
+
+test('Notion search without columns and with another umlaut encoding: the sources are still found', async () => {
+  const { kv, call, api } = await setup({ bare: true, nfd: true });
+  const body = await (await call()).json();
+  assert.equal(body.notion.ok, true, JSON.stringify(body.notion));
+  assert.deepEqual(kv.get('cx.inbox.notion').value.projects.map(p => p.bereich), ['Projekt X'], 'the right "Bereiche" by its columns');
+  assert.ok(api.calls.some(c => c.init.method === 'GET'), 'columns asked for one by one');
+});
+
+test('a missing database: the message lists what the integration can see', async () => {
+  const { call } = await setup({ missing: ['ds-acc'] });
+  const body = await (await call()).json();
+  assert.match(body.notion.fehler, /nicht gefunden[\s\S]*Sichtbar sind: [^.]*Transactions/);
 });
