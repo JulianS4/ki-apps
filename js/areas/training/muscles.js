@@ -2,6 +2,7 @@
 // accent colour by how many of this week's planned sets for them are done.
 import { addDays } from '../../core/dates.js';
 import { esc } from '../../core/html.js';
+import { mountFigure3d, packLoads } from './figure3d.js';
 
 export const MUSCLES = [['shoulders', 'Schultern'], ['chest', 'Brust'], ['biceps', 'Bizeps'], ['triceps', 'Trizeps'], ['forearms', 'Unterarme'], ['abs', 'Bauch'],
   ['obliques', 'Seitliche Bauchmuskeln'], ['traps', 'Nacken'], ['lats', 'Latissimus'], ['lowerback', 'Unterer Rücken'], ['glutes', 'Gesäß'], ['quads', 'Quadrizeps'],
@@ -78,7 +79,7 @@ export function muscleFigure(w, { mini = false } = {}) {
   const id = ++uid;
   const label = `Muskeln diese Woche: ${trained || 'kein Plan'}`;
   if (mini) return `<div class="mfig mini" role="img" aria-label="${esc(label)}">${face(w, 'front', `m${id}f`)}${face(w, 'back', `m${id}b`)}</div>`;
-  return `<div class="mfig" role="img" aria-label="${esc(label)}"><div class="mstage">${face(w, 'front', `m${id}f`)}${face(w, 'back', `m${id}b`)}</div>
+  return `<div class="mfig" data-w="${esc(JSON.stringify(packLoads(w)))}" role="img" aria-label="${esc(label)}"><div class="mstage">${face(w, 'front', `m${id}f`)}${face(w, 'back', `m${id}b`)}</div>
   <div class="mctl"><button type="button" class="btn sm" data-a="mflip" aria-pressed="false">Drehen</button><span class="mside">Vorderseite</span></div></div>`;
 }
 
@@ -92,6 +93,7 @@ export function muscleList(w) {
 export function bindFigures(root) {
   if (!root || !root.querySelectorAll) return;
   for (const fig of root.querySelectorAll('.mfig:not(.mini)')) {
+    if (mountFigure3d(fig)) continue;
     const stage = fig.querySelector('.mstage'), side = fig.querySelector('.mside'), btn = fig.querySelector('[data-a="mflip"]');
     if (!stage) continue;
     const show = back => { fig.classList.toggle('flip', back); stage.style.removeProperty('--ry'); if (side) side.textContent = back ? 'Rückseite' : 'Vorderseite'; if (btn) btn.setAttribute('aria-pressed', String(back)); };

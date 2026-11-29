@@ -1138,3 +1138,7 @@ details.tdone>summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8p
 .mlist i{display:block;height:6px;border-radius:6px;background:linear-gradient(90deg,var(--ac) calc(var(--l) * 100%),rgb(255 255 255/.07) 0);box-shadow:0 0 10px rgb(var(--ac-rgb)/calc(var(--l) * .5))}
 .mlist b{text-align:right;font-family:var(--mono);font-size:12px;color:var(--mut)}
 @media(prefers-reduced-motion:reduce){.mstage{transition:none}}
+/* the 3D muscle figure (WebGL); the drawn figure above is its fallback */
+.mfig canvas.m3{display:block;width:min(100%,240px);aspect-ratio:1/2;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.mfig canvas.m3:active{cursor:grabbing}
+.m3info{margin:0;min-height:2.6em;text-align:center;font-size:13px;color:var(--mut);max-width:240px}
