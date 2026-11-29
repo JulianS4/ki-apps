@@ -3,6 +3,7 @@ import { esc } from '../../core/html.js';
 import { dfmt } from '../../core/dates.js';
 import { SLOTS, SLOT_ORDER, FOOD_NOTE, LAST_MEAL, WATER, RULES, SUPP_GROUPS, SUPP_LABELS } from './data.js';
 import { isLate } from './logic.js';
+import { glass, shaker } from '../../core/visuals.js';
 
 export const dec = n => String(Math.round(n * 10) / 10).replace('.', ',');
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -15,8 +16,8 @@ function protein(v) {
   if (!w) return `<section class="blk"><div class="bh"><h2>Protein</h2><p>${num(v.protein)} g heute</p></div>${form}</section>`;
   const pct = Math.min(100, Math.round(num(v.protein) / v.target * 100));
   return `<section class="blk"><div class="bh"><h2>Protein</h2><p>${pct} %</p></div>
-  <div class="ex"><p class="pnum"><b>${num(v.protein)} / ${v.target} g</b></p><div class="pbar" aria-hidden="true"><i style="width:${pct}%"></i></div>
-  <p class="note">Ziel 2 g × ${dec(w.kg)} kg · <button class="lk" type="button" data-a="wedit">Gewicht ändern</button></p></div>${form}</section>`;
+  <div class="ex vrow">${shaker({ g: num(v.protein), target: v.target })}<div><p class="pnum"><b>${num(v.protein)} / ${v.target} g</b></p>
+  <p class="note">${num(v.protein) > v.target ? 'Ziel übertroffen · ' : num(v.protein) < v.target ? `noch ${v.target - num(v.protein)} g · ` : 'Ziel erreicht ✓ · '}Ziel 2 g × ${dec(w.kg)} kg · <button class="lk" type="button" data-a="wedit">Gewicht ändern</button></p></div></div>${form}</section>`;
 }
 
 const dishBtn = d => `<button class="dish" type="button" data-a="dish" data-id="${esc(d.id)}"><b>${esc(d.name)}</b><span>~${num(d.g)} g</span></button>`;
@@ -58,9 +59,8 @@ export const litres = ml => { const v = Math.round(num(ml) / 10) / 100; return N
 function water(v) {
   const w = num(v.water), status = w >= WATER.full ? 'Volles Ziel ✓' : w >= WATER.goal ? 'Ziel erreicht ✓' : `noch ${litres(WATER.goal - w)} L`;
   return `<section class="blk"><div class="bh"><h2>Wasser</h2><p>${status}</p></div>
-  <div class="ex"><p class="pnum"><b>${litres(w)} / ${litres(WATER.goal)} L</b></p>
-  <div class="pbar wbar" aria-hidden="true"><i style="width:${Math.min(100, w / WATER.full * 100)}%"></i><s style="left:${WATER.goal / WATER.full * 100}%"></s></div>
-  <p class="note">Ziel ${litres(WATER.goal)} L · volles Ziel ${litres(WATER.full)} L${v.fromRoutine ? ` · inkl. ${litres(v.fromRoutine)} L aus der Morgenroutine` : ''}</p>
+  <div class="ex"><div class="vrow">${glass({ ml: w, goal: WATER.goal, full: WATER.full })}<div><p class="pnum"><b>${litres(w)} / ${litres(WATER.goal)} L</b></p>
+  <p class="note">Ziel ${litres(WATER.goal)} L (Linie im Glas) · volles Ziel ${litres(WATER.full)} L${v.fromRoutine ? ` · inkl. ${litres(v.fromRoutine)} L aus der Morgenroutine` : ''}</p></div></div>
   <div class="frow"><button class="btn pri" type="button" data-a="water">+ ${litres(v.bottle)} L</button><button class="btn" type="button" data-a="waterminus" aria-label="${litres(v.bottle)} L weniger">−</button>
   <label class="dsel"><select data-a="bottle" aria-label="Flaschengröße">${WATER.bottles.map(b => `<option value="${b}"${b === v.bottle ? ' selected' : ''}>Flasche ${litres(b)} L</option>`).join('')}</select></label></div></div></section>`;
 }

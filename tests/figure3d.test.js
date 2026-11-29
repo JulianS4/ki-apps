@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MUSCLES, weekLoad, muscleFigure } from '../js/areas/training/muscles.js';
-import { figureParts, ellipsoidMesh, pickAt, tint, loadsOf } from '../js/areas/training/figure3d.js';
+import { figureParts, ellipsoidMesh, pickAt, tint, loadsOf, CAM } from '../js/areas/training/figure3d.js';
 import { DEF } from '../js/areas/training/plan-default.js';
 
 test('the 3D body: every muscle group is there, both sides mirrored', () => {
@@ -31,9 +31,9 @@ test('tapping picks the muscle under the finger: chest from the front, the back 
   const parts = figureParts(), chest = parts.find(p => p.m === 'chest' && p.c[0] > 0);
   const view = { yaw: 0, pitch: 0, w: 300, h: 600 };
   // project the chest centre roughly: tap slightly right of the middle at chest height
-  const hit = pickAt(parts, view, 150 + 18, 600 * 0.5 - (chest.c[1] - 0.9) * 600 / (2 * 3.2 * Math.tan(Math.PI / 12)));
+  const hit = pickAt(parts, view, 150 + 18, 600 * 0.5 - (chest.c[1] - 0.9) * 600 / (2 * CAM.dist * Math.tan(CAM.fov / 2)));
   assert.equal(hit && hit.m, 'chest');
-  const back = pickAt(parts, { ...view, yaw: Math.PI }, 150 + 38, 600 * 0.5 - (1.24 - 0.9) * 600 / (2 * 3.2 * Math.tan(Math.PI / 12)));
+  const back = pickAt(parts, { ...view, yaw: Math.PI }, 150 + 38, 600 * 0.5 - (1.24 - 0.9) * 600 / (2 * CAM.dist * Math.tan(CAM.fov / 2)));
   assert.ok(back && ['lats', 'traps', 'lowerback'].includes(back.m), back && back.m);
   assert.equal(pickAt(parts, view, 5, 5), null, 'beside the body: nothing');
 });

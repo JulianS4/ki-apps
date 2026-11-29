@@ -1,5 +1,6 @@
 // Recovery views as HTML strings. Pure: everything comes in through `v`.
 import { esc } from '../../core/html.js';
+import { battery } from '../../core/visuals.js';
 import { dfmt, dshort, addDays } from '../../core/dates.js';
 import { SIGH, MOBILITY, DELOAD_RULES } from './data.js';
 import { hoursInBed, boxPhase, daysBetween } from './logic.js';
@@ -22,7 +23,7 @@ function morning(v) {
     <label>Aufstehen<input type="time" data-a="wake" value="${esc(e.wake)}"></label>
     <label>Ruhepuls<input type="number" inputmode="numeric" min="30" max="120" data-a="puls" value="${e.puls == null ? '' : e.puls}" placeholder="optional"></label>
   </div><p class="note">${dec(hoursInBed(e.bed, e.wake))} h im Bett${own ? '' : ' · aus deiner Week Routine'}</p></div>
-  ${v.amp ? ampCard(v.amp, v.sum) : ''}</section>`;
+  <div class="vrow bat">${battery({ sum: v.amp ? v.sum : null, key: v.amp ? v.amp.key : '' })}${v.amp ? ampCard(v.amp, v.sum) : '<p class="note">Alle drei Werte eintragen – dann lädt die Batterie.</p>'}</div></section>`;
 }
 
 function mobility(m) {

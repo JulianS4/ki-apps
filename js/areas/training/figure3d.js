@@ -69,7 +69,7 @@ export function ellipsoidMesh(seg = 18) {
 }
 
 // ---- camera and picking ----
-export const CAM = { dist: 3.2, fov: Math.PI / 6, mid: 0.9 };
+export const CAM = { dist: 3.55, fov: Math.PI / 6, mid: 0.9 };
 // Figure rotation R = Rx(pitch)·Ry(yaw) as rows.
 function rot(yaw, pitch) {
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);

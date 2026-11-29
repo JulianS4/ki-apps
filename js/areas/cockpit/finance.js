@@ -10,6 +10,7 @@ import { barChart, bindBars, periodPicker, rangeOf, chartState, chartClick, char
 import { STORAGE_FAILED } from '../../core/backup.js';
 import { knowledgeBox, kbInput } from './knowledge.js';
 import { lineChart } from '../body/chart.js';
+import { banknote } from '../../core/visuals.js';
 import { bindChart } from '../training/chart.js';
 
 const TABS = [['overview', '', 'Übersicht'], ['tx', 'buchungen', 'Buchungen'], ['costs', 'ausgaben', 'Ausgaben & Budget'], ['subs', 'abos', 'Abos'], ['invest', 'investments', 'Investments']];
@@ -23,7 +24,7 @@ const ORIENT = {
 // Depot and savings accounts count as investments.
 const INVEST = ['depot', 'tagesgeld'];
 const CHARTS = ['flow', 'tx', 'costs'];
-let flt = { acc: '', cat: '' }, csv = null, csvMsg = '', CH = null, BARS = {}, budEdit = false;
+let flt = { acc: '', cat: '' }, csv = null, csvMsg = '', CH = null, BARS = {}, budEdit = false, goalEdit = false;
 const tabs = v => `<nav class="csub" aria-label="Finanzen">${TABS.map(([k, p, l]) => `<a href="#finanzen${p ? '/' + p : ''}"${k === v ? ' class="on" aria-current="page"' : ''}>${esc(l)}</a>`).join('')}</nav>`;
 const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
 const kv = rows => `<div class="kv2">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
@@ -45,6 +46,21 @@ function flowChart(ctx, t) {
   return `<section class="blk">${periodPicker('flow', t)}${c.html}</section>`;
 }
 
+// The savings goal as a banknote that fills up: total wealth or only depot and savings.
+const BASIS = [['nw', 'Gesamtvermögen'], ['invest', 'Depot & Tagesgeld']];
+export function goalHave(acc, basis) { return acc.filter(a => a.cur === 'EUR' && (basis !== 'invest' || INVEST.includes(a.type))).reduce((s, a) => s + a.bal, 0); }
+function goalBlock(ctx, acc) {
+  const g = db.getRaw(ctx, 'fingoal') || {}, amt = g.amt > 0 ? g.amt : 0, basis = g.basis === 'invest' ? 'invest' : 'nw';
+  const form = `<div class="ex"><label class="note fl" for="fgAmt">Sparziel in €</label><div class="frow"><input id="fgAmt" class="tx" inputmode="decimal" autocomplete="off" data-a="fgamt" value="${amt ? (amt / 100).toFixed(0) : ''}" placeholder="z. B. 10000">
+  <label class="dsel">zählt<select data-a="fgbasis">${BASIS.map(([k, l]) => opt(k, l, basis)).join('')}</select></label></div>${amt ? '<p class="note">Leer lassen und bestätigen entfernt das Ziel.</p>' : ''}</div>`;
+  if (!amt) return `<section class="blk"><div class="bh"><h2>Sparziel</h2><p>noch keins</p></div><p class="note">Leg einen Betrag fest – der Schein füllt sich, je näher du ihm kommst.</p>${form}</section>`;
+  const have = goalHave(acc, basis), left = amt - have;
+  const text = `${fmtMoney(have)} von ${fmtMoney(amt)}`;
+  return `<section class="blk"><div class="bh"><h2>Sparziel</h2><p>${esc(label(BASIS, basis))}</p></div><div class="fgoal">${banknote({ have, goal: amt, text })}
+  <div><p class="pnum"><b>${esc(text)}</b></p><p class="note">${left > 0 ? `noch ${fmtMoney(left)}` : 'Ziel erreicht ✓'}</p>
+  <div class="tools"><button class="btn" type="button" data-a="fgedit" aria-pressed="${goalEdit}">${goalEdit ? 'Fertig' : 'Ziel ändern'}</button></div></div></div>${goalEdit ? form : ''}</section>`;
+}
+
 function overview(ctx, t) {
   const acc = db.list(ctx, 'account'), nw = netWorth(acc), series = netWorthSeries(acc), mtx = filterTx(db.list(ctx, 'tx'), { range: periodRange('monat', t) }), m = totals(mtx, db.list(ctx, 'cat'));
   CH = null;
@@ -64,6 +80,7 @@ function overview(ctx, t) {
     <div class="fig"><span class="k">${MONTHS[+t.slice(5, 7) - 1]}: Einnahmen</span><b>${money(m.inc)}</b><span class="sub">aus ${mtx.length} Buchungen</span></div>
     <div class="fig"><span class="k">${MONTHS[+t.slice(5, 7) - 1]}: Ausgaben</span><b>${money(m.exp)}</b><span class="sub">Zurückgelegt ${money(m.save)}</span></div>
   </div>${csvNote(ctx, mtx)}
+  ${goalBlock(ctx, acc)}
   ${flowChart(ctx, t)}
   <section class="blk"><div class="bh"><h2>Konten</h2><p>Stand = zuletzt eingetragener Kontostand</p></div>${formIf(ctx, 'account')}${formIf(ctx, 'tx')}
   ${accRows}<div class="tools">${newBtn('account', 'Konto hinzufügen')}</div>
@@ -188,7 +205,7 @@ export function onNavigate(next) {
   onNavigateCommon();
   csv = null;
   csvMsg = '';
-  if (!next || next.area !== 'finance') { flt = { acc: '', cat: '' }; budEdit = false; resetCharts(CHARTS); chartState('flow', { per: 'jahr' }); }
+  if (!next || next.area !== 'finance') { flt = { acc: '', cat: '' }; budEdit = false; goalEdit = false; resetCharts(CHARTS); chartState('flow', { per: 'jahr' }); }
 }
 
 export function csvLoad(ctx, text, file) {
@@ -219,6 +236,7 @@ export function onClick(e, route, ctx) {
   else if (a === 'csvgo' && csv && !csv.error) csvImport(ctx);
   else if (a === 'csvx') { csv = null; csvMsg = ''; }
   else if (a === 'budedit') budEdit = !budEdit;
+  else if (a === 'fgedit') goalEdit = !goalEdit;
   else if (a === 'tocsv') { const el = typeof document !== 'undefined' && document.getElementById('csv'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   else return;
   blurActive();
@@ -235,6 +253,15 @@ export function onChange(e, route, ctx) {
     const v = String(t.value).trim(), c = v ? parseMoney(v) : null;
     if (v && (c == null || c < 0)) { ctx.toast('Budget nicht gespeichert', 'Betrag wie 250 oder 99,50 eingeben'); return undefined; }
     db.setBudget(ctx, t.dataset.cat, c);
+    return ctx.rerender();
+  }
+  if (a === 'fgamt' || a === 'fgbasis') {
+    const g = db.getRaw(ctx, 'fingoal') || {};
+    if (a === 'fgbasis') { db.setRaw(ctx, 'fingoal', { ...g, basis: t.value }); return ctx.rerender(); }
+    const v = String(t.value).trim(), c = v ? parseMoney(v) : null;
+    if (v && (c == null || c <= 0)) { ctx.toast('Sparziel nicht gespeichert', 'Betrag wie 10000 eingeben'); return undefined; }
+    db.setRaw(ctx, 'fingoal', { ...g, amt: c || 0, basis: g.basis || 'nw' });
+    goalEdit = false;
     return ctx.rerender();
   }
   if (a === 'csvmap' && csv) { csv.map[t.dataset.k] = +t.value; return ctx.rerender(); }

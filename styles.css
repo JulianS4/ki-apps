@@ -1142,3 +1142,31 @@ details.tdone>summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8p
 .mfig canvas.m3{display:block;width:min(100%,240px);aspect-ratio:1/2;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .mfig canvas.m3:active{cursor:grabbing}
 .m3info{margin:0;min-height:2.6em;text-align:center;font-size:13px;color:var(--mut);max-width:240px}
+/* fill visuals: water glass, protein shaker, banknote, battery (js/core/visuals.js) */
+.vrow{display:grid;grid-template-columns:76px minmax(0,1fr);gap:18px;align-items:center}
+.vis{display:block;width:100%;height:auto;overflow:visible}
+.vis .vrim{fill:none;stroke:rgb(255 255 255/.28);stroke-width:2}
+.vis .vline{fill:none;stroke:rgb(255 255 255/.16);stroke-width:1.2}
+.vis .vgoal{stroke:rgb(255 255 255/.55);stroke-dasharray:3 3}
+.vis .vcap{fill:rgb(255 255 255/.1);stroke:rgb(255 255 255/.22);stroke-width:1.2}
+.vis .vtick{stroke:rgb(255 255 255/.22);stroke-width:1.2}
+.vis .vshine{stroke:rgb(255 255 255/.16);stroke-width:3;stroke-linecap:round}
+.vglass .vwave{fill:rgb(64 196 255/.75);filter:drop-shadow(0 0 6px rgb(64 196 255/.55))}
+.vshake .vwave{fill:rgb(var(--ac-rgb)/.82);filter:drop-shadow(0 0 6px rgb(var(--ac-rgb)/.5))}
+.vshake.over .vrim{stroke:var(--ac)}
+.vwave{animation:vdrift 3.2s linear infinite}
+@keyframes vdrift{to{transform:translateX(40px)}}
+.vnote{max-width:340px}
+.vnote .vbase{fill:rgb(255 255 255/.03)}
+.vnote .vfill{fill:rgb(var(--ac-rgb)/.24)}
+.vnote .vcur{font:700 34px var(--mono);fill:rgb(255 255 255/.35)}
+.vnote .vpct{font:600 13px var(--mono);fill:var(--ink,#fff);letter-spacing:.06em}
+.vbat{width:96px}
+.vbat .vfill{fill:var(--c,var(--mut));filter:drop-shadow(0 0 6px var(--c,transparent))}
+.vbat.gruen{--c:var(--acc)}.vbat.gelb{--c:var(--warn)}.vbat.rot{--c:var(--err)}
+.vbat .vpct{font:700 18px var(--mono);fill:var(--mut)}
+.fgoal{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px;align-items:center}
+@media(max-width:620px){.fgoal{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.vwave{animation:none}}
+.vrow.bat{grid-template-columns:96px minmax(0,1fr);margin-top:8px}.vrow.bat .amp{margin-top:0}
+.vnote .vedge{fill:var(--ac);filter:drop-shadow(0 0 6px rgb(var(--ac-rgb)/.8))}
