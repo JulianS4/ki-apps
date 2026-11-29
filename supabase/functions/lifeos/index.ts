@@ -300,8 +300,94 @@ async function mcp(db, who, msg, now) {
   return reply(200, { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'Method not found' } });
 }
 
+// ---- automatic sources: the Notion databases (and Google Kalender, below) ----
+// The data sources are found by their title and checked by a few of their columns, so no
+// Notion ids live in the code. The rows become the snapshot the import generator reads;
+// the app turns it into its collections with the same code (js/core/notionmap.js).
+const NOTION = 'https://api.notion.com/v1', NOTION_VERSION = '2025-09-03';
+const SOURCES = [
+  ['accounts', 'Konten & Vermögen', ['Kontotyp']],
+  ['balances', 'Vermögensverlauf', ['Stichtag', 'Wert', 'Konto']],
+  ['transactions', 'Transactions', ['Betrag', 'Typ', 'Status']],
+  ['projects', 'Bereiche', ['Nächster Meilenstein', 'Status']],
+  ['log', 'Business Log', ['Eintrag', 'Stunden']],
+  ['pillars', 'Säulen-Check-in', ['Körper', 'Fokus']],
+];
+const plain = rt => arr(rt).map(t => (t && t.plain_text) || '').join('');
+const hex = id => String(id || '').replace(/-/g, '');
+export function propValue(p) {
+  if (!p || typeof p !== 'object') return null;
+  switch (p.type) {
+    case 'title': return plain(p.title).trim() || null;
+    case 'rich_text': return plain(p.rich_text).trim() || null;
+    case 'number': return typeof p.number === 'number' ? p.number : null;
+    case 'select': return p.select ? p.select.name : null;
+    case 'status': return p.status ? p.status.name : null;
+    case 'date': return p.date ? p.date.start : null;
+    case 'checkbox': return !!p.checkbox;
+    case 'relation': return arr(p.relation).map(r => hex(r.id));
+    default: return null;
+  }
+}
+const first = v => (Array.isArray(v) ? v[0] || null : null);
+const ROW = {
+  accounts: v => ({ name: v('Name'), kontotyp: v('Kontotyp') }),
+  balances: v => ({ stichtag: v('Stichtag'), wert: v('Wert'), konto: first(v('Konto')) }),
+  transactions: v => ({ beschreibung: v('Beschreibung'), betrag: v('Betrag'), datum: v('Datum'), kategorie: v('Kategorie'), status: v('Status'), typ: v('Typ'), notizen: v('Notizen'), konto: first(v('Konto')) }),
+  projects: v => ({ bereich: v('Bereich'), status: v('Status'), meilenstein: v('Nächster Meilenstein'), ziel: v('Ziel') }),
+  log: v => ({ eintrag: v('Eintrag'), datum: v('Datum'), bereich: first(v('Bereich')), stunden: v('Stunden'), einnahmen: v('Einnahmen'), ausgaben: v('Ausgaben') }),
+  pillars: v => ({ woche: v('Kalender Woche'), datum: v('Datum'), koerper: v('Körper'), karriere: v('Karriere'), business: v('Business'), fokus: v('Fokus'), netzwerk: v('Netzwerk'), notiz: v('Notiz') }),
+};
+// One row: its page id without dashes plus the filled fields; a row with nothing filled is left out.
+function flatRow(kind, page) {
+  const props = obj(page.properties), raw = ROW[kind](name => propValue(props[name])), out = { id: hex(page.id) };
+  for (const [k, v] of Object.entries(raw)) if (v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)) out[k] = v;
+  return Object.keys(out).length > 1 ? out : null;
+}
+async function notionSnapshot(token, f, now) {
+  const call = async (path, body) => {
+    const r = await f(NOTION + path, { method: 'POST', headers: { authorization: 'Bearer ' + token, 'notion-version': NOTION_VERSION, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (r.status === 401) throw new ApiError(502, 'Notion lehnt den Schlüssel ab – NOTION_TOKEN in Supabase prüfen.');
+    if (!r.ok) throw new ApiError(502, `Notion antwortet nicht (${r.status}).`);
+    return r.json();
+  };
+  const all = async (path, body) => {
+    const out = [];
+    for (let cursor, i = 0; i < 100; i++) {
+      const r = await call(path, { ...body, page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) });
+      out.push(...arr(r.results));
+      if (!r.has_more || !r.next_cursor) return out;
+      cursor = r.next_cursor;
+    }
+    return out;
+  };
+  const found = await all('/search', { filter: { property: 'object', value: 'data_source' } });
+  const snap = { at: now.toISOString() };
+  for (const [kind, title, cols] of SOURCES) {
+    const ds = found.find(d => plain(d.title).trim() === title && cols.every(c => c in obj(d.properties)));
+    if (!ds) throw new ApiError(424, `Notion-Datenbank „${title}“ nicht gefunden – in Notion bei der Datenbank ••• → Verbindungen → deine Life-OS-Integration hinzufügen.`);
+    snap[kind] = (await all(`/data_sources/${ds.id}/query`, {})).map(pg => flatRow(kind, pg)).filter(Boolean);
+  }
+  // a fingerprint of the rows: the app applies a snapshot only when Notion really changed
+  snap.hash = await sha256(JSON.stringify(SOURCES.map(([k]) => snap[k])));
+  return snap;
+}
+
+async function runSync(db, who, env, f, now) {
+  if (!who.scopes.includes('sync')) throw new ApiError(403, 'Dieser Schlüssel darf den Abgleich nicht starten (Recht „sync“).');
+  const out = {};
+  if (env.NOTION_TOKEN) {
+    try {
+      const snap = await notionSnapshot(env.NOTION_TOKEN, f, now);
+      await replace(db, who.user_id, 'cx.inbox.notion', () => snap);
+      out.notion = { ok: true, zeilen: Object.fromEntries(SOURCES.map(([k]) => [k, snap[k].length])) };
+    } catch (e) { out.notion = { ok: false, fehler: e instanceof ApiError ? e.message : 'Notion: unerwarteter Fehler.' }; if (!(e instanceof ApiError)) console.error(e); }
+  } else out.notion = { ok: false, fehler: 'NOTION_TOKEN ist in Supabase nicht gesetzt.' };
+  return out;
+}
+
 // ---- the handler ----
-export function createHandler({ db, now = () => new Date() }) {
+export function createHandler({ db, now = () => new Date(), env = {}, fetch: f = (...a) => fetch(...a) }) {
   return async function handle(req) {
     if (req.method === 'OPTIONS') return reply(204, null);
     const url = new URL(req.url);
@@ -321,6 +407,7 @@ export function createHandler({ db, now = () => new Date() }) {
       if (req.method === 'POST') { try { body = await req.json(); } catch { return fail(400, 'Inhalt muss JSON sein.'); } }
       const t = now();
       if (isMcp) return req.method === 'POST' ? await mcp(db, who, body, t) : fail(405, 'MCP spricht hier nur POST.');
+      if (seg[0] === 'sync' && req.method === 'POST') return reply(200, await runSync(db, who, env, f, t));
       if (seg[0] !== 'v1') return fail(404, 'Unbekannter Pfad. Start: GET /v1');
       const [, area, extra] = seg;
       if (req.method === 'GET' && !area) return reply(200, { bereiche: AREAS.map(([id, name]) => ({ id, name, lesen: canRead(who.scopes, id), ...(WRITE[id] ? { schreiben: canWrite(who.scopes, id) } : {}) })) });
@@ -361,5 +448,5 @@ export function pgDb(base, serviceKey) {
 
 if (typeof Deno !== 'undefined') {
   const env = n => Deno.env.get(n) || '';
-  Deno.serve(createHandler({ db: pgDb(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY') || env('SUPABASE_SECRET_KEY')) }));
+  Deno.serve(createHandler({ db: pgDb(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY') || env('SUPABASE_SECRET_KEY')), env: { NOTION_TOKEN: env('NOTION_TOKEN'), GCAL_ICS_URL: env('GCAL_ICS_URL') } }));
 }
