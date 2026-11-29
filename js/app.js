@@ -3,6 +3,7 @@ import { createStore, pickBackend } from './core/store.js';
 import { applyAccent } from './core/theme.js';
 import { track } from './core/sync.js';
 import { createCloud } from './core/cloud.js';
+import { seedPlans } from './core/seed.js';
 import { parseRoute } from './core/routes.js';
 import { runMigrations } from './core/migrate.js';
 import * as settings from './areas/settings.js';
@@ -139,7 +140,7 @@ setInterval(() => { if (!document.hidden) ctx.cloud.syncNow(); }, 60000);
 setInterval(() => { if (!document.hidden && current && (current.route.area === 'cockpit' || current.route.area === 'calendar')) render(); }, 60000);
 
 // The server (if set up): settings redraw on each step; pulled changes reload the areas.
-ctx.cloud = createCloud({ raw, onChange: () => { if (current && current.route.area === 'settings') render(); }, reloadAll: () => { ctx.reloadAll(); render(); } });
+ctx.cloud = createCloud({ raw, onChange: () => { if (current && current.route.area === 'settings') render(); }, reloadAll: () => { ctx.reloadAll(); render(); }, afterSync: () => { if (seedPlans(ctx.store).length) ctx.reloadAll(); } });
 runMigrations(ctx.store);
 applyAccent(ctx.store);
 if (training.init) training.init(ctx);

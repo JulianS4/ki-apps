@@ -138,7 +138,7 @@ test('MCP for Claude: handshake, tools, a search, key in the header or in the li
   assert.equal((await call('/mcp', { ...rpc(undefined, 'notifications/initialized'), body: { jsonrpc: '2.0', method: 'notifications/initialized' } })).status, 202);
   const tools = await json(await call('/mcp', rpc(2, 'tools/list', {})));
   const names = tools.body.result.tools.map(t => t.name);
-  assert.deepEqual(names, ['lifeos_ueberblick', 'lifeos_bereich', 'lifeos_suche', 'lifeos_aufgabe_anlegen', 'lifeos_notiz_anlegen']);
+  assert.deepEqual(names, ['lifeos_ueberblick', 'lifeos_bereich', 'lifeos_suche', 'lifeos_aufgabe_anlegen', 'lifeos_notiz_anlegen', 'lifeos_trainingsplan_setzen', 'lifeos_ernaehrungsplan_setzen']);
   assert.ok(tools.body.result.tools.every(t => t.inputSchema && t.description));
   const hit = await json(await call('/mcp/lo_good', { ...rpc(3, 'tools/call', { name: 'lifeos_suche', arguments: { q: 'kreatin' } }), key: null }));
   assert.match(hit.body.result.content[0].text, /Kreatin/);
@@ -176,4 +176,52 @@ test('the database layer talks to PostgREST with the service key, filtered by th
     assert.deepEqual(JSON.parse(calls[2].init.body), { uid: 'u-1', k: 'cx.tasks', val: [1], base: 3 });
     assert.equal(pgDb('https://abc.supabase.co', 'eyJx.y.z') && true, true);
   } finally { globalThis.fetch = real; }
+});
+
+import { DEF } from '../js/areas/training/plan-default.js';
+import { DISHES, SUPPS } from '../js/areas/food/data.js';
+
+test('Claude changes the training plan: checked, exercise ids kept by name, history stays linked', async () => {
+  const { db, call } = await setup(['*:lesen']);
+  db.row('u1', 'train.plan', structuredClone(DEF));
+  const plan = structuredClone(DEF);
+  for (const d of plan.days) for (const b of d.blocks) for (const e of b.ex) delete e.id;
+  plan.days[0].blocks[0].ex[1] = { name: 'Glute Ham Raises', cat: 'hk', sets: 3, min: 5, max: 8, unit: 'reps' };
+  assert.equal((await call('/v1/training/plan', { method: 'POST', body: { plan } })).status, 403);
+  const s = await setup(['*:lesen', 'training:schreiben']);
+  s.db.row('u1', 'train.plan', structuredClone(DEF));
+  const r = await json(await s.call('/v1/training/plan', { method: 'POST', body: { plan } }));
+  assert.equal(r.status, 200);
+  const saved = s.db.kv.get('u1train.plan').value, a = saved.days[0].blocks[0].ex;
+  assert.equal(a[0].id, DEF.days[0].blocks[0].ex[0].id, 'same name → same id');
+  assert.equal(a[1].id, 'glute-ham-raises');
+  assert.equal(a[1].load, '');
+  assert.equal(saved.v, 1);
+  const bad = structuredClone(DEF);
+  bad.days.pop();
+  assert.match((await json(await s.call('/v1/training/plan', { method: 'POST', body: { plan: bad } }))).body.fehler, /7 Tage/);
+  const bad2 = structuredClone(DEF);
+  bad2.days[0].blocks[0].ex[0].sets = 0;
+  assert.match((await json(await s.call('/v1/training/plan', { method: 'POST', body: { plan: bad2 } }))).body.fehler, /Sätze/);
+  const bad3 = structuredClone(DEF);
+  bad3.days[0].blocks[0].ex[0].cat = 'beine';
+  assert.match((await json(await s.call('/v1/training/plan', { method: 'POST', body: { plan: bad3 } }))).body.fehler, /Kategorie/);
+});
+
+test('Claude changes the nutrition plan: dishes and supplements, ids kept, unknown slots refused', async () => {
+  const s = await setup(['ernaehrung:schreiben']);
+  s.db.row('u1', 'food.dishes', structuredClone(DISHES));
+  s.db.row('u1', 'food.supps', structuredClone(SUPPS));
+  const gerichte = DISHES.slice(0, 2).map(({ id, ...d }) => d).concat([{ name: 'Linsen-Bowl', slot: 'mi', days: 'wt', g: 35, ing: 'Linsen + Feta' }]);
+  const r = await json(await s.call('/v1/ernaehrung/plan', { method: 'POST', body: { gerichte } }));
+  assert.equal(r.status, 200);
+  const d = s.db.kv.get('u1food.dishes').value;
+  assert.equal(d[0].id, DISHES[0].id);
+  assert.equal(d[2].id, 'linsen-bowl');
+  assert.deepEqual(s.db.kv.get('u1food.supps').value, SUPPS, 'not given → untouched');
+  const sup = await json(await s.call('/v1/ernaehrung/plan', { method: 'POST', body: { supplements: [{ name: SUPPS[0].name, group: 'morgens' }, { name: 'Magnesium', group: 'abends', hint: 'vor dem Schlafen' }] } }));
+  assert.equal(sup.status, 200);
+  assert.deepEqual(s.db.kv.get('u1food.supps').value.map(x => x.id), [SUPPS[0].id, 'magnesium']);
+  assert.equal((await s.call('/v1/ernaehrung/plan', { method: 'POST', body: { gerichte: [{ name: 'X', slot: 'nachts', days: 'wt', g: 1 }] } })).status, 400);
+  assert.equal((await s.call('/v1/ernaehrung/plan', { method: 'POST', body: {} })).status, 400);
 });

@@ -86,7 +86,7 @@ function supplements(v) {
     return `<p class="note fl"><b>${SUPP_LABELS[g]}</b>${g === v.due ? ' <span class="late now">jetzt</span>' : ''} · ${items.filter(s => ticked[s.id]).length}/${items.length}</p>
     ${items.length ? `<ul class="list">${items.map(row).join('')}</ul>` : ''}${v.suppEdit ? `<button class="add" type="button" data-a="sadd" data-group="${g}">+ Supplement</button>` : ''}`;
   }).join('')}
-  <div class="tools"><button class="btn${v.suppEdit ? ' pri' : ''}" type="button" data-a="sedit">${v.suppEdit ? 'Fertig mit Bearbeiten' : 'Bearbeiten'}</button>${v.suppEdit ? `<button class="btn red" type="button" data-a="sreset">${v.confirm === 'supps' ? 'Sicher? Nochmal tippen' : 'Auf Notion-Stand zurücksetzen'}</button>` : ''}</div></section>`;
+  <div class="tools"><button class="btn${v.suppEdit ? ' pri' : ''}" type="button" data-a="sedit">${v.suppEdit ? 'Fertig mit Bearbeiten' : 'Bearbeiten'}</button>${v.suppEdit ? `<button class="btn red" type="button" data-a="sreset">${v.confirm === 'supps' ? 'Sicher? Nochmal tippen' : 'Auf den Ausgangsplan zurücksetzen'}</button>` : ''}</div></section>`;
 }
 
 export const todayView = v => hero(v, 'Ernährung') + protein(v) + grid(v) + entries(v) + water(v) + supplements(v) + clean(v);
@@ -110,7 +110,7 @@ export function dishesView(v) {
   <div class="tools"><button class="btn${v.edit ? ' pri' : ''}" type="button" data-a="dedit">${v.edit ? 'Fertig mit Bearbeiten' : 'Bearbeiten'}</button></div>
   ${groups.map(g => `<section class="blk"><div class="bh"><h2>${g.label}</h2><p>${g.l.length}</p></div>${g.l.map(v.edit ? dishEdit : dishRead).join('')}
   ${v.edit && g.slot ? `<button class="add" type="button" data-a="dadd" data-slot="${g.slot}" data-days="${g.days}">+ Gericht</button>` : ''}</section>`).join('')}
-  ${v.edit ? `<section class="blk"><button class="btn red" type="button" data-a="dreset">${v.confirm ? 'Sicher? Nochmal tippen' : 'Auf Notion-Stand zurücksetzen'}</button></section>` : ''}`;
+  ${v.edit ? `<section class="blk"><button class="btn red" type="button" data-a="dreset">${v.confirm ? 'Sicher? Nochmal tippen' : 'Auf den Ausgangsplan zurücksetzen'}</button></section>` : ''}`;
 }
 export function shopView(v) {
   const need = v.need || {}, n = v.shop.reduce((a, c) => a + c.items.filter(i => need[i.id]).length, 0);
@@ -127,5 +127,5 @@ export function shopView(v) {
   ${v.mealprep ? '<div class="card warn" style="margin-top:12px"><b>Heute Mealprep</b><span>Liste durchgehen und abhaken, was fehlt.</span></div>' : ''}
   <div class="tools"><button class="btn${v.only ? ' pri' : ''}" type="button" data-a="onlyneed" aria-pressed="${!!v.only}">${v.only ? 'Alle Artikel' : `Nur fehlende (${n})`}</button><button class="btn${v.edit ? ' pri' : ''}" type="button" data-a="iedit">${v.edit ? 'Fertig mit Bearbeiten' : 'Bearbeiten'}</button></div>
   ${cats || (v.only ? '<p class="empty">Nichts fehlt gerade.</p>' : '')}
-  <section class="blk"><div class="tools"><button class="btn red" type="button" data-a="shopclear">${v.confirm === 'shopclear' ? 'Sicher? Nochmal tippen' : 'Liste zurücksetzen'}</button>${v.edit ? `<button class="btn red" type="button" data-a="ireset">${v.confirm === 'shop' ? 'Sicher? Nochmal tippen' : 'Auf Notion-Stand zurücksetzen'}</button>` : ''}</div></section>`;
+  <section class="blk"><div class="tools"><button class="btn red" type="button" data-a="shopclear">${v.confirm === 'shopclear' ? 'Sicher? Nochmal tippen' : 'Liste zurücksetzen'}</button>${v.edit ? `<button class="btn red" type="button" data-a="ireset">${v.confirm === 'shop' ? 'Sicher? Nochmal tippen' : 'Auf den Ausgangsplan zurücksetzen'}</button>` : ''}</div></section>`;
 }

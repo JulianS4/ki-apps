@@ -5,7 +5,7 @@
 // The areas a key can read; the same ids as the server function.
 export const KEY_AREAS = [['aufgaben', 'Aufgaben & Projekte'], ['kalender', 'Kalender & Routinen'], ['ziele', 'Ziele & Rückblicke'], ['finanzen', 'Finanzen'],
   ['arbeit', 'Arbeit & Lernen'], ['ernaehrung', 'Ernährung'], ['gesundheit', 'Gesundheit'], ['training', 'Training'], ['recovery', 'Recovery'], ['notizen', 'Wissen'], ['agenten', 'KI-Agents']];
-export const KEY_WRITES = [['aufgaben:schreiben', 'Aufgaben anlegen'], ['notizen:schreiben', 'Notizen anlegen']];
+export const KEY_WRITES = [['aufgaben:schreiben', 'Aufgaben anlegen'], ['notizen:schreiben', 'Notizen anlegen'], ['training:schreiben', 'Trainingsplan ändern'], ['ernaehrung:schreiben', 'Ernährungsplan ändern']];
 
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 export function makeKey() {
@@ -27,8 +27,8 @@ export const keyRecord = async (name, scopes, key) => ({ name, prefix: key.slice
 const NAMES = Object.fromEntries(KEY_AREAS);
 export function describeScopes(scopes = []) {
   const read = scopes.includes('*:lesen') ? 'liest alles' : scopes.filter(s => s.endsWith(':lesen')).map(s => NAMES[s.split(':')[0]]).filter(Boolean).join(', ');
-  const write = KEY_WRITES.filter(([s]) => scopes.includes(s)).map(([, l]) => l.replace(' anlegen', ''));
-  const parts = [read && !read.startsWith('liest') ? 'liest ' + read : read, write.length ? 'legt ' + write.join(' und ') + ' an' : ''].filter(Boolean);
+  const write = KEY_WRITES.filter(([s]) => scopes.includes(s)).map(([, l]) => l);
+  const parts = [read && !read.startsWith('liest') ? 'liest ' + read : read, write.length ? 'darf ' + write.join(', ') : ''].filter(Boolean);
   return parts.join(' · ') || 'keine Rechte';
 }
 

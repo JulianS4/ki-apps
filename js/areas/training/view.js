@@ -64,7 +64,7 @@ export function dayView(st, id, ctx) {
   const m = own ? rec.mobility : recoveryFor(ctx, addDays(c.mo, DAYS.indexOf(id))).mobility;
   const mst = own ? (m.done ? 'erledigt' : 'offen ›') : '›';
   h += `<section class="blk"><div class="bh"><h2>Mobility</h2><p>in Recovery</p></div><ul class="list"><li><a class="go" href="#recovery"><span class="ck${own && m.done ? ' on' : ''}" aria-hidden="true">${own && m.done ? '✓' : ''}</span><span class="t">Mobility · Routine ${m.routine} · ${m.name} · ${m.minutes} min</span><span class="s">${mst}</span></a></li></ul></section>`;
-  if (st.edit) h += `<section class="blk"><button class="btn red" data-a="reset" type="button">Ganzen Plan auf Notion-Stand zurücksetzen</button></section>`;
+  if (st.edit) h += `<section class="blk"><button class="btn red" data-a="reset" type="button">Ganzen Plan auf den Ausgangsplan zurücksetzen</button></section>`;
   return h;
 }
 

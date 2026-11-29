@@ -22,7 +22,7 @@ test('only the hash and a short prefix are stored', async () => {
 });
 
 test('rights in words; the areas match the server', () => {
-  assert.equal(describeScopes(['*:lesen', 'aufgaben:schreiben']), 'liest alles · legt Aufgaben an');
+  assert.equal(describeScopes(['*:lesen', 'aufgaben:schreiben']), 'liest alles · darf Aufgaben anlegen');
   assert.equal(describeScopes(['training:lesen', 'ernaehrung:lesen']), 'liest Training, Ernährung');
   assert.equal(describeScopes([]), 'keine Rechte');
   assert.ok(KEY_AREAS.some(([id]) => id === 'notizen'));

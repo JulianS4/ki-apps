@@ -36,7 +36,7 @@ const say = e => {
   return m || 'Unbekannter Fehler';
 };
 
-export function createCloud({ raw, onChange = () => {}, reloadAll = () => {}, load = () => import(SDK) }) {
+export function createCloud({ raw, onChange = () => {}, reloadAll = () => {}, afterSync = () => {}, load = () => import(SDK) }) {
   const st = { phase: 'off', email: '', busy: false, msg: '' };
   // API keys: the list from the server, the one just made (shown once, kept only in memory)
   const ks = { list: null, fresh: null, msg: '', busy: false };
@@ -59,6 +59,7 @@ export function createCloud({ raw, onChange = () => {}, reloadAll = () => {}, lo
       const r = await sync.run();
       st.msg = '';
       if (r.changed.length) reloadAll();
+      afterSync();
     } catch (e) { st.msg = 'Abgleich fehlgeschlagen: ' + say(e); }
     st.busy = false; changed();
   }

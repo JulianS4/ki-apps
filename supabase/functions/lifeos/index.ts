@@ -26,7 +26,7 @@ const AREAS = [
   ['notizen', 'Wissen (Notizen)', ['cx.notes']],
   ['agenten', 'KI-Agents', ['cx.agents']],
 ];
-const WRITE = { aufgaben: 'Aufgaben anlegen', notizen: 'Notizen anlegen' };
+const WRITE = { aufgaben: 'Aufgaben anlegen', notizen: 'Notizen anlegen', training: 'Trainingsplan ändern', ernaehrung: 'Ernährungsplan ändern' };
 const AREA = Object.fromEntries(AREAS.map(([id, name, keys]) => [id, { id, name, keys }]));
 
 const CORS = {
@@ -152,6 +152,108 @@ function addNote(db, uid, scopes, b, now) {
   return append(db, uid, 'cx.notes', { id: newId(), title, topic: 'ohne', tags, body, src: 'api', created: d, upd: d });
 }
 
+// ---- plans: replaced as a whole, checked first; names keep their ids so history stays linked ----
+const slug = s => String(s).toLowerCase().replace(/[äöüß]/g, c => ({ ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' }[c])).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'x';
+const key = s => String(s || '').trim().toLowerCase();
+const txt = (v, max, what, req = false) => {
+  if (v == null || v === '') { if (req) throw new ApiError(400, `${what} fehlt.`); return ''; }
+  if (typeof v !== 'string' || v.length > max) throw new ApiError(400, `${what}: Text mit höchstens ${max} Zeichen.`);
+  return v.trim();
+};
+const int = (v, lo, hi, what) => { if (!Number.isInteger(v) || v < lo || v > hi) throw new ApiError(400, `${what}: ganze Zahl von ${lo} bis ${hi}.`); return v; };
+function idsFor(items, old, name) {
+  const byName = new Map(old.filter(o => o && o.id).map(o => [key(o.name), o.id])), taken = new Set();
+  return items.map(it => {
+    let id = typeof it.id === 'string' && /^[\w-]{1,64}$/.test(it.id) ? it.id : byName.get(key(it[name])) || slug(it[name]);
+    for (let n = 2; taken.has(id); n++) id = `${slug(it[name])}-${n}`;
+    taken.add(id);
+    return id;
+  });
+}
+const DAYS = ['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'], TYPES = ['kraft', 'cardio', 'athletik', 'ruhe'], KINDS = ['super', 'circuit', 'single'];
+const CATS = ['push', 'pull', 'sch', 'quad', 'hk', 'ws', 'core', 'ath', 'prep'], UNITS = ['reps', 'sec', 'min', 'check'];
+export function checkPlan(p, old) {
+  if (!p || !Array.isArray(p.days) || p.days.length !== 7) throw new ApiError(400, 'Der Plan braucht genau 7 Tage (mo bis so).');
+  const oldEx = arr(old && old.days).flatMap(d => arr(d && d.blocks).flatMap(b => arr(b && b.ex)));
+  const allEx = [];
+  const days = p.days.map((d, i) => {
+    const w = `Tag ${DAYS[i]}`;
+    if (!d || (d.id != null && d.id !== DAYS[i])) throw new ApiError(400, `${w}: die Tage stehen in der Reihenfolge ${DAYS.join(', ')}.`);
+    if (d.type != null && !TYPES.includes(d.type)) throw new ApiError(400, `${w}: type ist eins von ${TYPES.join(', ')}.`);
+    const blocks = arr(d.blocks).map((b, j) => {
+      const bw = `${w}, Block ${j + 1}`;
+      if (!b || !Array.isArray(b.ex)) throw new ApiError(400, `${bw}: ex (Liste der Übungen) fehlt.`);
+      if (b.kind != null && !KINDS.includes(b.kind)) throw new ApiError(400, `${bw}: kind ist eins von ${KINDS.join(', ')}.`);
+      const ex = b.ex.map(e => {
+        const ew = `${bw}, Übung ${e && e.name ? e.name : '?'}`;
+        if (!e || typeof e !== 'object') throw new ApiError(400, `${bw}: Übung ist kein Objekt.`);
+        if (!CATS.includes(e.cat)) throw new ApiError(400, `${ew}: Kategorie (cat) ist eins von ${CATS.join(', ')}.`);
+        const unit = e.unit == null ? 'reps' : e.unit;
+        if (!UNITS.includes(unit)) throw new ApiError(400, `${ew}: unit ist eins von ${UNITS.join(', ')}.`);
+        const min = int(e.min ?? 0, 0, 999, `${ew}: min`), max = int(e.max ?? min, min, 999, `${ew}: max (≥ min)`);
+        const out = { name: txt(e.name, 80, `${bw}: Name der Übung`, true), cat: e.cat, sets: int(e.sets, 1, 12, `${ew}: Sätze`), min, max, unit,
+          load: txt(e.load, 20, `${ew}: load`), per: txt(e.per, 20, `${ew}: per`), eq: txt(e.eq, 80, `${ew}: eq`), note: txt(e.note, 300, `${ew}: note`),
+          rest: e.rest == null ? null : int(e.rest, 0, 900, `${ew}: rest (Sekunden)`), id: e.id };
+        allEx.push(out);
+        return out;
+      });
+      return { label: txt(b.label, 40, `${bw}: label`) || String.fromCharCode(65 + j), kind: b.kind || 'single', rest: b.rest == null ? 60 : int(b.rest, 0, 900, `${bw}: rest`), ex };
+    });
+    return { id: DAYS[i], name: txt(d.name, 60, `${w}: name`, true), type: d.type || (blocks.length ? 'kraft' : 'ruhe'), meta: txt(d.meta, 120, `${w}: meta`),
+      warm: arr(d.warm).map(x => txt(x, 120, `${w}: warm`)).filter(Boolean), mob: txt(d.mob, 120, `${w}: mob`), blocks };
+  });
+  // the same exercise on two days keeps one id; a new one gets its id from the name
+  const ids = idsFor(allEx, oldEx, 'name'), seen = new Map();
+  allEx.forEach((e, i) => { const k = key(e.name); e.id = seen.get(k) || ids[i]; seen.set(k, e.id); });
+  return { v: 1, days };
+}
+const SLOTS = ['fr', 'mi', 'sn', 'ab', 'dr'], WHEN = ['wt', 'we', 'all'], GROUPS = ['morgens', 'mittags', 'abends'];
+export function checkDishes(list, old) {
+  if (!Array.isArray(list) || !list.length || list.length > 200) throw new ApiError(400, 'gerichte: Liste mit 1 bis 200 Gerichten.');
+  const out = list.map((d, i) => {
+    const w = `Gericht ${i + 1}${d && d.name ? ` (${d.name})` : ''}`;
+    if (!d || !SLOTS.includes(d.slot)) throw new ApiError(400, `${w}: slot ist eins von ${SLOTS.join(', ')} (Frühstück, Mittag, Snack, Abend, Drink).`);
+    if (!WHEN.includes(d.days)) throw new ApiError(400, `${w}: days ist eins von ${WHEN.join(', ')} (Mo–Fr, Sa–So, immer).`);
+    return { id: d.id, slot: d.slot, days: d.days, name: txt(d.name, 80, `${w}: name`, true), g: int(d.g ?? 0, 0, 200, `${w}: g (Gramm Protein)`), ing: txt(d.ing, 600, `${w}: ing`), ...(d.free ? { free: true } : {}) };
+  });
+  const ids = idsFor(out, arr(old), 'name');
+  return out.map((d, i) => ({ ...d, id: ids[i] }));
+}
+export function checkSupps(list, old) {
+  if (!Array.isArray(list) || list.length > 60) throw new ApiError(400, 'supplements: Liste mit höchstens 60 Einträgen.');
+  const out = list.map((x, i) => {
+    const w = `Supplement ${i + 1}${x && x.name ? ` (${x.name})` : ''}`;
+    if (!x || !GROUPS.includes(x.group)) throw new ApiError(400, `${w}: group ist eins von ${GROUPS.join(', ')}.`);
+    return { id: x.id, group: x.group, name: txt(x.name, 120, `${w}: name`, true), ...(x.hint ? { hint: txt(x.hint, 120, `${w}: hint`) } : {}), ...(x.shake ? { shake: int(x.shake, 0, 100, `${w}: shake (Gramm Protein)`) } : {}) };
+  });
+  const ids = idsFor(out, arr(old), 'name');
+  return out.map((x, i) => ({ ...x, id: ids[i] }));
+}
+async function replace(db, uid, k, make) {
+  for (let i = 0; i < 4; i++) {
+    const [row] = await db.read(uid, [k]);
+    const value = make(row ? row.value : undefined);
+    const rev = await db.put(uid, k, value, row ? row.rev : 0);
+    if (rev !== null && rev !== undefined) return value;
+  }
+  throw new ApiError(409, 'Gerade wird viel abgeglichen – bitte gleich nochmal versuchen.');
+}
+async function setTraining(db, uid, scopes, b) {
+  if (!canWrite(scopes, 'training')) throw new ApiError(403, 'Dieser Schlüssel hat kein Recht, den Trainingsplan zu ändern.');
+  const plan = await replace(db, uid, 'train.plan', old => checkPlan(b.plan, old));
+  return { gespeichert: 'train.plan', tage: plan.days.map(d => `${d.id}: ${d.name} (${d.blocks.reduce((n, x) => n + x.ex.length, 0)} Übungen)`) };
+}
+async function setFood(db, uid, scopes, b) {
+  if (!canWrite(scopes, 'ernaehrung')) throw new ApiError(403, 'Dieser Schlüssel hat kein Recht, den Ernährungsplan zu ändern.');
+  if (b.gerichte == null && b.supplements == null) throw new ApiError(400, 'gerichte und/oder supplements angeben.');
+  if (b.gerichte != null) checkDishes(b.gerichte, []);
+  if (b.supplements != null) checkSupps(b.supplements, []);
+  const out = {};
+  if (b.gerichte != null) out.gerichte = (await replace(db, uid, 'food.dishes', old => checkDishes(b.gerichte, old))).length;
+  if (b.supplements != null) out.supplements = (await replace(db, uid, 'food.supps', old => checkSupps(b.supplements, old))).length;
+  return { gespeichert: out };
+}
+
 // ---- MCP: the tools Claude sees ----
 const TOOLS = [
   { name: 'lifeos_ueberblick', description: 'Heute in Life OS: offene und überfällige Aufgaben, Termine der nächsten Tage, Training, Protein und Wasser bisher, Morgen-Check.', inputSchema: { type: 'object', properties: {} } },
@@ -159,6 +261,8 @@ const TOOLS = [
   { name: 'lifeos_suche', description: 'Durchsucht Notizen (Second Brain), Aufgaben und Projekte nach einem Begriff.', inputSchema: { type: 'object', properties: { q: { type: 'string', description: 'Suchbegriff' } }, required: ['q'] } },
   { name: 'lifeos_aufgabe_anlegen', description: 'Legt eine Aufgabe in Life OS an. Sie erscheint nach dem nächsten Abgleich in der App.', inputSchema: { type: 'object', properties: { text: { type: 'string' }, faellig: { type: 'string', description: 'Datum JJJJ-MM-TT, optional' } }, required: ['text'] } },
   { name: 'lifeos_notiz_anlegen', description: 'Legt eine Notiz im Wissen (Second Brain) von Life OS an.', inputSchema: { type: 'object', properties: { titel: { type: 'string' }, inhalt: { type: 'string', description: 'Markdown' }, tags: { type: 'array', items: { type: 'string' } } }, required: ['titel'] } },
+  { name: 'lifeos_trainingsplan_setzen', description: 'Ersetzt den ganzen Trainingsplan. Vorher mit lifeos_bereich "training" den aktuellen Plan (train.plan) lesen, ändern und vollständig zurückgeben. 7 Tage mo–so; Übung: name, cat (push pull sch quad hk ws core ath prep), sets, min, max, unit (reps sec min check), optional load, per, eq, note, rest. Gleich benannte Übungen behalten ihre Historie.', inputSchema: { type: 'object', properties: { plan: { type: 'object', description: '{ days: [7 Tage { id, name, type (kraft cardio athletik ruhe), meta, warm: [], mob, blocks: [{ label, kind (super circuit single), rest, ex: [Übungen] }] }] }' } }, required: ['plan'] } },
+  { name: 'lifeos_ernaehrungsplan_setzen', description: 'Ersetzt die Gerichte und/oder die Supplements des Ernährungsplans. Vorher mit lifeos_bereich "ernaehrung" lesen (food.dishes, food.supps). Gericht: name, slot (fr mi sn ab dr), days (wt we all), g (Gramm Protein), ing (Zutaten). Supplement: name, group (morgens mittags abends), optional hint, shake (Gramm Protein).', inputSchema: { type: 'object', properties: { gerichte: { type: 'array', items: { type: 'object' } }, supplements: { type: 'array', items: { type: 'object' } } } } },
 ];
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 async function runTool(db, who, name, a, now) {
@@ -172,6 +276,8 @@ async function runTool(db, who, name, a, now) {
   if (name === 'lifeos_suche') return search(db, who.user_id, who.scopes, args.q);
   if (name === 'lifeos_aufgabe_anlegen') return { angelegt: await addTask(db, who.user_id, who.scopes, args, now) };
   if (name === 'lifeos_notiz_anlegen') return { angelegt: await addNote(db, who.user_id, who.scopes, args, now) };
+  if (name === 'lifeos_trainingsplan_setzen') return setTraining(db, who.user_id, who.scopes, args);
+  if (name === 'lifeos_ernaehrungsplan_setzen') return setFood(db, who.user_id, who.scopes, args);
   throw new ApiError(404, 'Unbekanntes Werkzeug.');
 }
 async function mcp(db, who, msg, now) {
@@ -222,6 +328,8 @@ export function createHandler({ db, now = () => new Date() }) {
       if (req.method === 'GET' && area === 'suche') return reply(200, await search(db, who.user_id, who.scopes, url.searchParams.get('q')));
       if (req.method === 'POST' && area === 'aufgaben' && !extra) return reply(201, { angelegt: await addTask(db, who.user_id, who.scopes, obj(body), t) });
       if (req.method === 'POST' && area === 'notizen' && !extra) return reply(201, { angelegt: await addNote(db, who.user_id, who.scopes, obj(body), t) });
+      if (req.method === 'POST' && area === 'training' && extra === 'plan') return reply(200, await setTraining(db, who.user_id, who.scopes, obj(body)));
+      if (req.method === 'POST' && area === 'ernaehrung' && extra === 'plan') return reply(200, await setFood(db, who.user_id, who.scopes, obj(body)));
       if (req.method === 'GET' && AREA[area] && !extra) {
         if (!canRead(who.scopes, area)) return fail(403, `Dieser Schlüssel darf ${AREA[area].name} nicht lesen.`);
         return reply(200, { bereich: area, name: AREA[area].name, daten: await readArea(db, who.user_id, area) });
