@@ -1,7 +1,7 @@
 // Offline cache: network first, cache as fallback. Bump CACHE on every release.
 // Own files skip the browser cache (GitHub Pages lets it keep files for 10 minutes): an
 // update must never mix an old and a new module, or the page stays blank.
-const CACHE = 'ki-apps-v21';
+const CACHE = 'ki-apps-v22';
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const FILES = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',

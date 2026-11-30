@@ -126,20 +126,65 @@ function field(x, y, z) {
   return d;
 }
 
-// The muscle group of the skin at point p, or null (face, hands, knees …).
-const REG = RIGHT.filter(r => r[1]).map(([, m, c, r, a]) => ({ m, c, r: r.map(v => v * 1.22), a }));
-function regionWeights(px, py, pz) {
-  const x = Math.abs(px);
-  let best = null, bw = 0;
-  for (const g of REG) {
-    const ca = Math.cos(-g.a), sa = Math.sin(-g.a), dx = x - g.c[0], dy = py - g.c[1];
-    const u = (ca * dx - sa * dy) / g.r[0], v = (sa * dx + ca * dy) / g.r[1], w = (pz - g.c[2]) / g.r[2];
-    const k = 1.25 - Math.sqrt(u * u + v * v + w * w);
-    if (k > bw) { bw = k; best = g.m; }
-  }
-  return { m: best, w: Math.min(1, bw / 0.45) ** 1.5 };
+// ---- muscle plates, like an anatomy chart: each plate is an ellipsoid region on the skin, the
+// nearest one wins, and where two meet (or a plate ends) a dark groove runs. Right side, mirrored.
+// [group or null (a plate that never lights up), centre, radii, tilt around z, line down the middle]
+export const CELLS = [
+  // chest, shoulders (front, side, rear)
+  ['chest', [0.078, 1.37, 0.075], [0.09, 0.07, 0.065], -0.12, 1],
+  ['shoulders', [0.19, 1.425, 0.045], [0.05, 0.075, 0.05], 0.35, 0],
+  ['shoulders', [0.228, 1.4, 0.0], [0.045, 0.085, 0.055], 0.15, 0],
+  ['shoulders', [0.195, 1.425, -0.05], [0.05, 0.075, 0.05], 0.3, 0],
+  // abs: three pairs and a long lower plate, obliques
+  ['abs', [0.034, 1.272, 0.08], [0.036, 0.042, 0.05], 0, 1],
+  ['abs', [0.034, 1.205, 0.08], [0.037, 0.042, 0.05], 0, 1],
+  ['abs', [0.034, 1.135, 0.08], [0.037, 0.042, 0.05], 0, 1],
+  ['abs', [0.032, 1.045, 0.075], [0.035, 0.07, 0.05], 0, 1],
+  ['obliques', [0.115, 1.13, 0.05], [0.042, 0.13, 0.06], 0.12, 0],
+  // arms: biceps, triceps (long and lateral head), forearm front and back
+  ['biceps', [0.238, 1.27, 0.03], [0.04, 0.095, 0.045], 0.12, 0],
+  ['triceps', [0.232, 1.29, -0.035], [0.035, 0.1, 0.045], 0.12, 0],
+  ['triceps', [0.262, 1.27, -0.01], [0.03, 0.09, 0.045], 0.12, 0],
+  ['forearms', [0.275, 1.03, 0.025], [0.04, 0.11, 0.045], 0.08, 0],
+  ['forearms', [0.272, 1.0, -0.028], [0.038, 0.1, 0.04], 0.08, 0],
+  // back: traps upper and middle, shoulder blade, lats, lower back
+  ['traps', [0.06, 1.475, -0.04], [0.11, 0.06, 0.06], -0.38, 1],
+  ['traps', [0.035, 1.32, -0.085], [0.05, 0.14, 0.05], 0, 1],
+  ['lats', [0.125, 1.355, -0.08], [0.05, 0.05, 0.05], 0.4, 0],
+  ['lats', [0.118, 1.215, -0.07], [0.06, 0.12, 0.06], -0.15, 1],
+  ['lowerback', [0.038, 1.06, -0.08], [0.038, 0.075, 0.05], 0, 1],
+  // hips, legs
+  ['glutes', [0.078, 0.925, -0.08], [0.085, 0.085, 0.07], 0, 1],
+  ['quads', [0.098, 0.73, 0.075], [0.036, 0.16, 0.05], 0, 0],
+  ['quads', [0.142, 0.69, 0.03], [0.035, 0.16, 0.06], -0.05, 0],
+  ['quads', [0.058, 0.66, 0.045], [0.035, 0.15, 0.05], 0, 0],
+  ['hamstrings', [0.062, 0.69, -0.072], [0.03, 0.16, 0.06], 0, 0],
+  ['hamstrings', [0.1, 0.69, -0.08], [0.028, 0.16, 0.06], 0, 0],
+  ['hamstrings', [0.138, 0.69, -0.045], [0.028, 0.16, 0.06], 0, 0],
+  ['calves', [0.078, 0.37, -0.058], [0.03, 0.1, 0.05], 0, 0],
+  ['calves', [0.116, 0.37, -0.055], [0.03, 0.1, 0.05], 0, 0],
+  ['tibialis', [0.104, 0.33, 0.045], [0.022, 0.13, 0.035], 0, 0],
+];
+// signed distance (metres, approx.) from point q to a plate's ellipsoid: negative inside
+// plates grow beyond their listed size so neighbours meet; the nearest one wins
+export const GROW = [1.45, 1.3, 2.2];
+const grown = r => [r[0] * GROW[0], r[1] * GROW[1], r[2] * GROW[2]];
+function cellDist(x, y, z, c) {
+  const [, ce, r0, a] = c, r = grown(r0), ca = Math.cos(-a), sa = Math.sin(-a), dx = x - ce[0], dy = y - ce[1];
+  const u = (ca * dx - sa * dy) / r[0], v = (sa * dx + ca * dy) / r[1], w = (z - ce[2]) / r[2];
+  return (Math.sqrt(u * u + v * v + w * w) - 1) * Math.min(r[0], r[1], r[2]);
 }
-export const regionAt = p => regionWeights(p[0], p[1], p[2]).m;
+export const GROOVE = 0.0035, MIDLINE = 0.0035;
+// The plate at point p: { m: group or null, cell: index or -1, groove: on a line between plates }.
+export function cellAt(p) {
+  const x = Math.abs(p[0]);
+  let b1 = Infinity, b2 = Infinity, i1 = -1;
+  CELLS.forEach((c, i) => { const d = cellDist(x, p[1], p[2], c); if (d < b1) { b2 = b1; b1 = d; i1 = i; } else if (d < b2) b2 = d; });
+  if (b1 > 0) return { m: null, cell: -1, groove: false };
+  const groove = b2 - b1 < GROOVE || b1 > -GROOVE * 0.6 || (CELLS[i1][4] && x < MIDLINE);
+  return { m: CELLS[i1][0], cell: i1, groove };
+}
+export const regionAt = p => cellAt(p).m;
 
 // ---- the surface: naive surface nets over the field, with normals and soft occlusion ----
 let MESH = null;
@@ -173,7 +218,7 @@ export function bodyMesh(step = 0.0115) {
     if (inside !== (F[at(i, j + 1, k)] < 0)) quad(vid[cid(i - 1, j, k - 1)], vid[cid(i - 1, j, k)], vid[cid(i, j, k)], vid[cid(i, j, k - 1)], !inside);
     if (inside !== (F[at(i, j, k + 1)] < 0)) quad(vid[cid(i - 1, j - 1, k)], vid[cid(i, j - 1, k)], vid[cid(i, j, k)], vid[cid(i - 1, j, k)], inside);
   }
-  const N = pos.length / 3, nrm = new Float32Array(pos.length), ao = new Float32Array(N), reg = new Array(N), rw = new Float32Array(N), e = 0.002;
+  const N = pos.length / 3, nrm = new Float32Array(pos.length), ao = new Float32Array(N), reg = new Array(N), e = 0.002;
   const f = (a, b, c) => field(Math.abs(a), b, c);
   for (let q = 0; q < N; q++) {
     const x = pos[3 * q], y = pos[3 * q + 1], z = pos[3 * q + 2];
@@ -185,10 +230,9 @@ export function bodyMesh(step = 0.0115) {
     let occ = 0;
     for (let s = 1; s <= 4; s++) { const h = 0.012 * s; occ += (h - f(x + gx * h, y + gy * h, z + gz * h)) / (h * (1 << s)); }
     ao[q] = Math.max(0.25, Math.min(1, 1 - occ * 1.6));
-    const r = regionWeights(x, y, z);
-    reg[q] = r.m; rw[q] = r.m ? r.w : 0;
+    reg[q] = cellAt([x, y, z]).m;
   }
-  MESH = { step, pos: new Float32Array(pos), nrm, ao, reg, rw, idx: N > 65535 ? new Uint32Array(idx) : new Uint16Array(idx) };
+  MESH = { step, pos: new Float32Array(pos), nrm, ao, reg, idx: N > 65535 ? new Uint32Array(idx) : new Uint16Array(idx) };
   return MESH;
 }
 
@@ -208,7 +252,7 @@ export function pickAt(parts, { yaw, pitch, w, h }, x, y) {
   o[1] += CAM.mid;
   for (let s = 0, dist = CAM.dist - 0.6; s < 160 && dist < CAM.dist + 0.6; s++) {
     const p = [o[0] + d[0] * dist, o[1] + d[1] * dist, o[2] + d[2] * dist], fv = bodySdf(p);
-    if (fv < 0.002) { const r = regionWeights(p[0], p[1], p[2]); return { m: r.w > 0.25 ? r.m : null, p }; }
+    if (fv < 0.002) return { m: cellAt(p).m, p };
     dist += Math.max(fv * 0.9, 0.002);
   }
   return null;
@@ -234,17 +278,50 @@ export function loadsOf(packed) {
 }
 
 // ---- drawing ----
-const VS = `attribute vec3 p;attribute vec3 n;attribute vec4 c;uniform mat4 mv;uniform mat4 pr;uniform mat3 nm;varying vec3 vn;varying vec3 vp;varying vec4 vc;
-void main(){vec4 q=mv*vec4(p,1.);vp=q.xyz;vn=nm*n;vc=c;gl_Position=pr*q;}`;
-// c.rgb: skin or muscle colour, c.a: occlusion in the creases
-const FS = `precision mediump float;varying vec3 vn;varying vec3 vp;varying vec4 vc;uniform vec3 rim;uniform vec3 glowc;uniform float glowk;
-void main(){vec3 N=normalize(vn),V=normalize(-vp);
-vec3 L1=normalize(vec3(.45,.75,.65)),L2=normalize(vec3(-.6,.1,.4));
-float d=max(dot(N,L1),0.)*.85+max(dot(N,L2),0.)*.25;
-float sp=pow(max(dot(N,normalize(L1+V)),0.),36.)*.28;
-float f=pow(1.-max(dot(N,V),0.),2.6);
-vec3 col=vc.rgb*(.16+d)*vc.a+sp*vc.a+rim*f*.55+glowc*glowk*f;
-gl_FragColor=vec4(col,1.);}`;
+const NC = CELLS.length;
+const VS = `attribute vec3 p;attribute vec3 n;attribute float a;uniform mat4 mv;uniform mat4 pr;uniform mat3 nm;varying vec3 vn;varying vec3 vp;varying vec3 vo;varying float va;
+void main(){vec4 q=mv*vec4(p,1.);vp=q.xyz;vn=nm*n;vo=p;va=a;gl_Position=pr*q;}`;
+// Per pixel: the nearest plate wins; a groove where two plates meet, where a plate ends and down
+// the middle of plates that cross it. C: centre + tilt, R: radii + state (load 0..1, −1 a plate
+// that never lights up, +4 tapped, +8 line down the middle).
+const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+#define NC ${NC}
+uniform vec4 C[NC];uniform vec4 R[NC];uniform vec3 acc;uniform vec3 rim;
+varying vec3 vn;varying vec3 vp;varying vec3 vo;varying float va;
+void main(){
+vec3 q=vec3(abs(vo.x),vo.y,vo.z);
+float b1=1e3,b2=1e3,s1=-1.;
+for(int i=0;i<NC;i++){vec4 c=C[i];vec4 r=R[i];vec3 d=q-c.xyz;float ca=cos(c.w),sa=sin(c.w);
+vec3 u=vec3(ca*d.x+sa*d.y,-sa*d.x+ca*d.y,d.z)/r.xyz;float m=(length(u)-1.)*min(r.x,min(r.y,r.z));
+if(m<b1){b2=b1;b1=m;s1=r.w;}else if(m<b2){b2=m;}}
+vec3 body=vec3(.205,.205,.23),groove=vec3(.13,.13,.15),col=body;
+if(b1<0.){float s=s1;float mid=0.;if(s>7.5){mid=1.;s-=8.;}float sel=0.;if(s>3.5){sel=1.;s-=4.;}
+vec3 plate=s<0.?vec3(.38,.38,.41):mix(vec3(.52,.52,.55),vec3(.95,.95,.97),s);
+plate=mix(plate,acc,sel*.8);
+float g=max(1.-smoothstep(.0016,.0034,b2-b1),smoothstep(-.0034,-.0012,b1));
+g=max(g,mid*(1.-smoothstep(.0016,.0034,q.x)));
+col=mix(plate,groove,g);}
+vec3 N=normalize(vn),V=normalize(-vp),L1=normalize(vec3(.45,.75,.65)),L2=normalize(vec3(-.6,.1,.4));
+float d=max(dot(N,L1),0.)*.75+max(dot(N,L2),0.)*.25;
+float sp=pow(max(dot(N,normalize(L1+V)),0.),30.)*.12;
+float f=pow(1.-max(dot(N,V),0.),2.8);
+gl_FragColor=vec4(col*(.38+.72*d)*va+sp*va+rim*f*.3,1.);}`;
+
+// The plate list as shader input; state from this week's loads and the tapped group.
+function plateData(loads, sel) {
+  const c = new Float32Array(NC * 4), r = new Float32Array(NC * 4);
+  CELLS.forEach(([m, ce, ra, a, mid], i) => {
+    c.set([ce[0], ce[1], ce[2], a], i * 4);
+    const g = m ? loads[m] : null;
+    const gr = grown(ra);
+    r.set([gr[0], gr[1], gr[2], (m ? Math.min(1, g ? g.load : 0) : -1) + (m && sel === m ? 4 : 0) + (mid ? 8 : 0)], i * 4);
+  });
+  return { c, r };
+}
 
 function perspective(fov, asp, n, fr) {
   const t = 1 / Math.tan(fov / 2);
@@ -252,20 +329,6 @@ function perspective(fov, asp, n, fr) {
 }
 
 const nameOf = k => (MUSCLES.find(m => m[0] === k) || [k, k])[1];
-const SKIN = [0.2, 0.21, 0.205];
-// Colours per point: skin, blended into the muscle's colour where a group was trained.
-function vertexColours(mesh, loads, ac, sel) {
-  const N = mesh.pos.length / 3, out = new Float32Array(N * 4), acc = ac.map(c => c / 255);
-  for (let q = 0; q < N; q++) {
-    const m = mesh.reg[q], g = m ? loads[m] : null, w = mesh.rw[q];
-    let col = SKIN;
-    if (g && g.load > 0) { const k = (0.25 + 0.5 * g.load) * w; col = SKIN.map((s, i) => s + (acc[i] * 0.8 - s) * k); }
-    if (m && sel === m) col = col.map((c, i) => c + (Math.min(1, acc[i] * 1.1 + 0.15) - c) * 0.6 * w);
-    out[4 * q] = col[0]; out[4 * q + 1] = col[1]; out[4 * q + 2] = col[2]; out[4 * q + 3] = mesh.ao[q];
-  }
-  return out;
-}
-
 // Mounts the 3D figure into `fig` (a .mfig with data-w). Returns false when WebGL is missing.
 export function mountFigure3d(fig) {
   if (!fig || fig.dataset.gl || typeof document === 'undefined') return false;
@@ -287,13 +350,13 @@ export function mountFigure3d(fig) {
   const attr = (name, data, size) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); const l = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 0, 0); return b; };
   attr('p', mesh.pos, 3);
   attr('n', mesh.nrm, 3);
+  attr('a', mesh.ao, 1);
   const ac = accentRgb().split(',').map(Number);
-  const colBuf = attr('c', vertexColours(mesh, loads, ac, null), 4);
   const ib = gl.createBuffer();
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.idx, gl.STATIC_DRAW);
   const type = mesh.idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-  const U = n => gl.getUniformLocation(prog, n), uMv = U('mv'), uPr = U('pr'), uNm = U('nm'), uRim = U('rim'), uGlow = U('glowc'), uGk = U('glowk');
+  const U = n => gl.getUniformLocation(prog, n), uMv = U('mv'), uPr = U('pr'), uNm = U('nm'), uRim = U('rim'), uAcc = U('acc'), uC = U('C'), uR = U('R');
   gl.enable(gl.DEPTH_TEST);
 
   const stage = fig.querySelector('.mstage'), ctl = fig.querySelector('.mctl');
@@ -311,7 +374,6 @@ export function mountFigure3d(fig) {
   fig.removeAttribute('role');
 
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const trained = Object.values(loads).some(g => g.load > 0);
   let yaw = -0.35, pitch = 0.04, vel = 0, target = null, sel = null, raf = 0;
   function draw() {
     raf = 0;
@@ -325,9 +387,11 @@ export function mountFigure3d(fig) {
     const R = rot(yaw, pitch), c = [0, -CAM.mid, 0], tc = [0, 1, 2].map(i => R[i][0] * c[0] + R[i][1] * c[1] + R[i][2] * c[2]);
     gl.uniformMatrix4fv(uMv, false, new Float32Array([R[0][0], R[1][0], R[2][0], 0, R[0][1], R[1][1], R[2][1], 0, R[0][2], R[1][2], R[2][2], 0, tc[0], tc[1], tc[2] - CAM.dist, 1]));
     gl.uniformMatrix3fv(uNm, false, new Float32Array([R[0][0], R[1][0], R[2][0], R[0][1], R[1][1], R[2][1], R[0][2], R[1][2], R[2][2]]));
-    gl.uniform3fv(uRim, ac.map(v => (v / 255) * 0.45));
-    gl.uniform3fv(uGlow, ac.map(v => v / 255));
-    gl.uniform1f(uGk, trained ? 0.35 : 0.1);
+    const pd = plateData(loads, sel);
+    gl.uniform4fv(uC, pd.c);
+    gl.uniform4fv(uR, pd.r);
+    gl.uniform3fv(uRim, ac.map(v => (v / 255) * 0.35));
+    gl.uniform3fv(uAcc, ac.map(v => v / 255));
     gl.drawElements(gl.TRIANGLES, mesh.idx.length, type, 0);
     // keep moving while turning freely or settling on a side
     if (target !== null) {
@@ -337,7 +401,7 @@ export function mountFigure3d(fig) {
     } else if (Math.abs(vel) > 0.0005 && !still) { yaw += vel; vel *= 0.93; kick(); }
   }
   const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
-  const recolour = () => { gl.bindBuffer(gl.ARRAY_BUFFER, colBuf); gl.bufferData(gl.ARRAY_BUFFER, vertexColours(mesh, loads, ac, sel), gl.STATIC_DRAW); kick(); };
+  const recolour = kick;
 
   let x0 = 0, y0 = 0, lx = 0, ly = 0, t0 = 0, down = false, moved = false;
   cv.addEventListener('pointerdown', e => { down = true; moved = false; x0 = lx = e.clientX; y0 = ly = e.clientY; t0 = Date.now(); vel = 0; target = null; cv.setPointerCapture && cv.setPointerCapture(e.pointerId); });

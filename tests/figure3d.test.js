@@ -85,3 +85,24 @@ test('muscle regions sit where they belong on the skin', () => {
   assert.equal(regionAt([-0.21, 1.43, 0.0]), 'shoulders', 'left side too');
   assert.equal(regionAt([0, 1.68, 0.1]), null, 'the face is no muscle');
 });
+
+import { CELLS, cellAt } from '../js/areas/training/figure3d.js';
+
+test('muscle plates like the anatomy chart: several plates per group, a groove between them', () => {
+  const groups = new Set(CELLS.map(c => c[0]).filter(Boolean));
+  for (const [k] of MUSCLES) assert.ok(groups.has(k), `${k} has a plate`);
+  assert.ok(CELLS.filter(c => c[0] === 'abs').length >= 4, 'abs as a grid');
+  assert.ok(CELLS.filter(c => c[0] === 'quads').length >= 3, 'three quad strands');
+  assert.ok(CELLS.filter(c => c[0] === 'hamstrings').length >= 3, 'three hamstring strands');
+  assert.ok(CELLS.filter(c => c[0] === 'shoulders').length >= 3, 'front, side, rear delt');
+  const mid = cellAt([0.07, 1.36, 0.105]);
+  assert.equal(mid.m, 'chest');
+  assert.equal(mid.groove, false);
+  assert.equal(cellAt([0.001, 1.36, 0.105]).groove, true, 'line down the middle of the chest');
+  // between two abs plates
+  const a = cellAt([0.035, 1.24, 0.09]), b = cellAt([0.035, 1.205, 0.09]);
+  assert.equal(a.m, 'abs');
+  assert.ok(a.groove || b.groove || a.cell !== b.cell, 'separate plates');
+  assert.equal(cellAt([0, 1.68, 0.1]).m, null, 'face: no muscle');
+  assert.equal(cellAt([0.3, 0.8, 0.03]).m, null, 'hand: no muscle');
+});
