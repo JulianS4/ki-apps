@@ -37,11 +37,14 @@ test('the week load: done sets against the plan per muscle group, only this week
   assert.equal(w.total.done, 4);
 });
 
-test('colour by load: grey untrained, lighter with the sets, white when all are done', () => {
-  assert.equal(fillFor(0), '#8f8f95');
-  assert.equal(fillFor(1), '#ffffff');
-  const mid = parseInt(fillFor(0.5).slice(1, 3), 16);
-  assert.ok(mid > 0x8f && mid < 0xff);
+test('colour by load: dark untrained, then three steps – trained once, half the sets, all of them', () => {
+  const [none, once, half, full] = ['#48484e', '#78787e', '#b4b4b9', '#ffffff'];
+  assert.equal(fillFor(0), none);
+  assert.equal(fillFor(0.05), once);
+  assert.equal(fillFor(0.49), once);
+  assert.equal(fillFor(0.5), half);
+  assert.equal(fillFor(0.99), half);
+  assert.equal(fillFor(1), full);
 });
 
 test('the figure: front and back side by side like an anatomy chart, every plate named', () => {
@@ -68,4 +71,11 @@ test('the training page and the overview show the figure for this week; the 3D f
   const tile = (home.render({ area: 'cockpit' }, ctx).split('data-w="train"')[1] || '').split('<section class="w ')[0];
   assert.match(tile, /class="mfig mini"/);
   assert.equal(existsSync(new URL('../js/areas/training/figure3d.js', import.meta.url)), false);
+});
+
+test('a legend says what the four shades mean', async () => {
+  const { muscleLegend, STEPS } = await import('../js/areas/training/muscles.js');
+  const html = muscleLegend();
+  for (const s of STEPS) assert.ok(html.includes(s), s);
+  assert.match(html, /Nicht trainiert[\s\S]*Mindestens 1 Satz[\s\S]*Ab 50 % der Sätze[\s\S]*Alle Sätze/);
 });

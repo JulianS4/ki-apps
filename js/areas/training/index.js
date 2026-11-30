@@ -7,7 +7,7 @@ import { bindChart } from './chart.js';
 import { setTrainingSummary } from '../heute.js';
 import { recoveryFor } from '../recovery/index.js';
 import { dfmt, ds, monday } from '../../core/dates.js';
-import { weekLoad, muscleFigure, muscleList, bindFigures } from './muscles.js';
+import { weekLoad, muscleFigure, muscleList, muscleLegend, bindFigures } from './muscles.js';
 
 const SC_NAME = 'Training loggen';
 const HTYPE = { kraft: 'Krafttraining', athletik: 'Functional Training', cardio: 'Laufen' };
@@ -72,7 +72,7 @@ export function render(route, ctx) {
 // The muscle figure for this week, above the day.
 function muscleBlock(ctx) {
   const w = weekLoad(st.plan, st.sess, ds(monday(ctx.now())));
-  return `<section class="blk mbody"><div class="bh"><h2>Muskeln diese Woche</h2><p>${w.total.done} von ${w.total.plan} Sätzen</p></div><div class="mwrap">${muscleFigure(w)}<div>${muscleList(w)}<p class="note">Je heller, desto mehr der geplanten Sätze für diese Muskeln sind diese Woche geschafft.</p></div></div></section>`;
+  return `<section class="blk mbody"><div class="bh"><h2>Muskeln diese Woche</h2><p>${w.total.done} von ${w.total.plan} Sätzen</p></div><div class="mwrap">${muscleFigure(w)}<div>${muscleList(w)}${muscleLegend()}</div></div></section>`;
 }
 
 export const header = route =>

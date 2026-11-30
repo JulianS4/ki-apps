@@ -1164,10 +1164,13 @@ details.tdone>summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8p
 .mfig{display:flex;flex-direction:column;align-items:center;gap:8px}
 .mpair{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;max-width:400px}
 .mface{display:block;width:100%;height:auto}
-.mfig .sil{fill:#4a4a50}
+.mfig .sil{fill:#2f2f34}
 .mfig .mg{transition:fill .4s;cursor:pointer}
 .mfig .mg.sel{fill:var(--ac);filter:drop-shadow(0 0 4px rgb(var(--ac-rgb)/.7))}
 .minfo{margin:0;min-height:1.4em;text-align:center;font-size:13px;color:var(--mut)}
 .mfig.mini{flex-direction:row;gap:4px}
 .mfig.mini .mface{width:56px}
 .mfig.mini .mg{cursor:default}
+.mlegend{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut)}
+.mlegend li{display:flex;align-items:center;gap:6px}
+.mlegend i{width:12px;height:12px;border-radius:3px;outline:1px solid #2f2f34}

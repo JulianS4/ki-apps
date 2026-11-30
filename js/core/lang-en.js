@@ -226,6 +226,7 @@ export const EN = {
   'Angemeldet als': 'Signed in as', 'Gleiche ab …': 'Syncing …', 'Noch nicht abgeglichen': 'Not synced yet',
   'Vordere Schulter': 'Front delts', 'Seitliche Schulter': 'Side delts', 'Hintere Schulter': 'Rear delts', 'Trapez': 'Traps', 'Oberer Rücken': 'Upper back', 'Rhomboiden': 'Rhomboids',
   'Abduktoren': 'Abductors', 'Adduktoren': 'Adductors', 'Antippen zeigt den Muskel': 'Tap shows the muscle',
+  'Nicht trainiert': 'Not trained', 'Mindestens {n} Satz': 'At least {n} set', 'Ab {n} % der Sätze': 'From {n} % of the sets', 'Alle Sätze': 'All sets',
   'Montag': 'Monday', 'Dienstag': 'Tuesday', 'Mittwoch': 'Wednesday', 'Donnerstag': 'Thursday', 'Freitag': 'Friday', 'Samstag': 'Saturday', 'Sonntag': 'Sunday',
   'Januar': 'January', 'Februar': 'February', 'März': 'March', 'April': 'April', 'Juni': 'June', 'Juli': 'July', 'August': 'August', 'September': 'September', 'Oktober': 'October', 'Dezember': 'December',
 };

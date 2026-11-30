@@ -53,9 +53,10 @@ export function weekLoad(plan, sess, mon) {
 // ---- the drawing: traced from the anatomy chart (js/areas/training/anatomy.js), shins added ----
 const VIEW = { front: ['152 4 418 964', SIL_FRONT, FRONT], back: ['634 4 418 964', SIL_BACK, BACK] };
 
-// grey untrained → white when all planned sets are done
-const hex = n => Math.round(n).toString(16).padStart(2, '0');
-export const fillFor = load => { const v = 0x8f + (0xff - 0x8f) * Math.max(0, Math.min(1, load)), b = 0x95 + (0xff - 0x95) * Math.max(0, Math.min(1, load)); return `#${hex(v)}${hex(v)}${hex(b)}`; };
+// Four steps: not trained (just lighter than the silhouette), trained at least once,
+// half of this week's planned sets, all of them (white).
+export const STEPS = ['#48484e', '#78787e', '#b4b4b9', '#ffffff'];
+export const fillFor = load => STEPS[!(load > 0) ? 0 : load >= 1 ? 3 : load >= 0.5 ? 2 : 1];
 
 function face(w, side) {
   const [box, sil, parts] = VIEW[side];
@@ -70,6 +71,9 @@ export function muscleFigure(w, { mini = false } = {}) {
   return `<div class="mfig" role="img" aria-label="${esc(label)}"><div class="mpair">${face(w, 'front')}${face(w, 'back')}</div>
   <p class="minfo" aria-live="polite">Antippen zeigt den Muskel</p></div>`;
 }
+
+// What the four shades mean.
+export const muscleLegend = () => `<ul class="mlegend">${['Nicht trainiert', 'Mindestens 1 Satz', 'Ab 50 % der Sätze', 'Alle Sätze'].map((l, i) => `<li><i style="background:${STEPS[i]}"></i>${l}</li>`).join('')}</ul>`;
 
 // The groups of the plan, most trained first, as small bars.
 const pct = g => Math.round(g.load * 100);
