@@ -1117,31 +1117,14 @@ details.tdone>summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8p
   body.solo{padding-left:0}body.solo #bar,body.solo .sheet{left:0}
 }
 /* the muscle figure: dark body, muscle groups glow in the accent by this week's sets */
-.mwrap{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:22px;align-items:center}
+.mwrap{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:22px;align-items:center}
 @media(max-width:620px){.mwrap{grid-template-columns:1fr}}
-.mfig{perspective:1000px;display:flex;flex-direction:column;align-items:center;gap:10px}
-.mstage{position:relative;width:min(100%,220px);aspect-ratio:1/2;transform-style:preserve-3d;transform:rotateY(var(--ry,0deg));transition:transform .9s cubic-bezier(.2,.8,.2,1);touch-action:pan-y;cursor:grab}
-.mstage.drag{transition:none;cursor:grabbing}
-.mfig.flip .mstage{--ry:180deg}
-.mface{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.mface.back{transform:rotateY(180deg)}
-.mfig .sil{fill:#151815;stroke:rgb(255 255 255/.09);stroke-width:.8}
-.mfig .mg{fill:#272B25;stroke:rgb(255 255 255/.07);stroke-width:.7;transition:fill .5s}
-.mfig .mg.on{fill:color-mix(in srgb,var(--ac) calc(30% + var(--l) * 70%),#272B25);stroke:rgb(var(--ac-rgb)/calc(.3 + var(--l) * .6))}
-.mctl{display:flex;align-items:center;gap:10px}
-.mside{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
-.mfig.mini{flex-direction:row;gap:4px;perspective:none}
-.mfig.mini .mface{position:static;width:64px;height:128px;backface-visibility:visible;transform:none}
 .tsplit{display:flex;align-items:center;justify-content:space-around;gap:10px}
 .mlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .mlist li{display:grid;grid-template-columns:minmax(0,1fr) 90px 44px;align-items:center;gap:10px;font-size:14px}
 .mlist i{display:block;height:6px;border-radius:6px;background:linear-gradient(90deg,var(--ac) calc(var(--l) * 100%),rgb(255 255 255/.07) 0);box-shadow:0 0 10px rgb(var(--ac-rgb)/calc(var(--l) * .5))}
 .mlist b{text-align:right;font-family:var(--mono);font-size:12px;color:var(--mut)}
-@media(prefers-reduced-motion:reduce){.mstage{transition:none}}
 /* the 3D muscle figure (WebGL); the drawn figure above is its fallback */
-.mfig canvas.m3{display:block;width:min(100%,240px);aspect-ratio:1/2;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-.mfig canvas.m3:active{cursor:grabbing}
-.m3info{margin:0;min-height:2.6em;text-align:center;font-size:13px;color:var(--mut);max-width:240px}
 /* fill visuals: water glass, protein shaker, banknote, battery (js/core/visuals.js) */
 .vrow{display:grid;grid-template-columns:76px minmax(0,1fr);gap:18px;align-items:center}
 .vis{display:block;width:100%;height:auto;overflow:visible}
@@ -1177,3 +1160,14 @@ details.tdone>summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8p
 .akfresh{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
 .tx.mono{font-family:var(--mono);font-size:12px}
 .ev.ev-cal{border-left-color:rgb(64 196 255/.85)}
+/* the muscle figure: anatomy chart, front and back side by side */
+.mfig{display:flex;flex-direction:column;align-items:center;gap:8px}
+.mpair{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;max-width:400px}
+.mface{display:block;width:100%;height:auto}
+.mfig .sil{fill:#4b4b51}
+.mfig .mg{stroke:#4b4b51;stroke-width:1.4;stroke-linejoin:round;transition:fill .4s;cursor:pointer}
+.mfig .mg.sel{fill:var(--ac);filter:drop-shadow(0 0 4px rgb(var(--ac-rgb)/.7))}
+.minfo{margin:0;min-height:1.4em;text-align:center;font-size:13px;color:var(--mut)}
+.mfig.mini{flex-direction:row;gap:4px}
+.mfig.mini .mface{width:56px}
+.mfig.mini .mg{stroke-width:2;cursor:default}

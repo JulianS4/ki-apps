@@ -224,6 +224,8 @@ export const EN = {
   'Nur Krafttraining und Athlete Day werden gesendet. Läufe kommen schon über Strava bzw. Google Health.': 'Only strength training and athlete day are sent. Runs already come in through Strava or Google Health.',
   'auf den Home-Bildschirm': 'to the home screen', '. Danach startet Life OS im Vollbild und funktioniert auch offline.': '. Then Life OS starts full screen and works offline too.', 'sb_publishable_… oder eyJ…': 'sb_publishable_… or eyJ…',
   'Angemeldet als': 'Signed in as', 'Gleiche ab …': 'Syncing …', 'Noch nicht abgeglichen': 'Not synced yet',
+  'Vordere Schulter': 'Front delts', 'Seitliche Schulter': 'Side delts', 'Hintere Schulter': 'Rear delts', 'Trapez': 'Traps', 'Oberer Rücken': 'Upper back', 'Rhomboiden': 'Rhomboids',
+  'Abduktoren': 'Abductors', 'Adduktoren': 'Adductors', 'Antippen zeigt den Muskel': 'Tap shows the muscle',
   'Montag': 'Monday', 'Dienstag': 'Tuesday', 'Mittwoch': 'Wednesday', 'Donnerstag': 'Thursday', 'Freitag': 'Friday', 'Samstag': 'Saturday', 'Sonntag': 'Sunday',
   'Januar': 'January', 'Februar': 'February', 'März': 'March', 'April': 'April', 'Juni': 'June', 'Juli': 'July', 'August': 'August', 'September': 'September', 'Oktober': 'October', 'Dezember': 'December',
 };
