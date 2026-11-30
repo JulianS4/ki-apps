@@ -8,7 +8,7 @@ import * as home from '../js/areas/cockpit/home.js';
 import { createStore } from '../js/core/store.js';
 import { memBackend } from './helpers.js';
 
-const GROUPS = ['chest', 'frontdelt', 'sidedelt', 'reardelt', 'biceps', 'triceps', 'forearms', 'abs', 'obliques', 'traps', 'upperback', 'rhomboids', 'lats', 'lowerback',
+const GROUPS = ['chest', 'frontdelt', 'sidedelt', 'reardelt', 'biceps', 'triceps', 'forearms', 'abs', 'obliques', 'traps', 'upperback', 'lats', 'lowerback',
   'glutes', 'abductors', 'adductors', 'quads', 'hamstrings', 'calves', 'tibialis'];
 
 test('the muscle groups of the chart, and every exercise category lights up some of them', () => {
@@ -49,12 +49,12 @@ test('the figure: front and back side by side like an anatomy chart, every plate
   const svg = muscleFigure(w);
   assert.match(svg, /<div class="mfig"[^>]*>[\s\S]*class="mface front"[\s\S]*class="mface back"/);
   assert.match(svg, /<path class="mg" data-m="quads"[^>]*fill="#[0-9a-f]{6}"[^>]*><title>Quadrizeps: 1 von \d+ Sätzen<\/title>/);
-  assert.match(svg, /data-m="rhomboids"[\s\S]*<title>Rhomboiden: 0 von \d+ Sätzen<\/title>/);
+  assert.match(svg, /data-m="tibialis"[\s\S]*<title>Schienbein: 0 von \d+ Sätzen<\/title>/, 'the shins, added to the chart');
   assert.doesNotMatch(svg, /data-a="mflip"/, 'no turning: both sides are shown');
   assert.match(svg, /class="minfo"/);
   assert.match(svg, /role="img" aria-label="Muskeln diese Woche:[^"]*Quadrizeps 1\/\d+/);
   assert.match(muscleFigure(w, { mini: true }), /class="mfig mini"/);
-  assert.match(muscleList(w), /Rhomboiden/);
+  assert.match(muscleList(w), /Schienbein/);
 });
 
 test('the training page and the overview show the figure for this week; the 3D figure is gone', () => {

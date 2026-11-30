@@ -1164,10 +1164,10 @@ details.tdone>summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8p
 .mfig{display:flex;flex-direction:column;align-items:center;gap:8px}
 .mpair{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;max-width:400px}
 .mface{display:block;width:100%;height:auto}
-.mfig .sil{fill:#4b4b51}
-.mfig .mg{stroke:#4b4b51;stroke-width:1.4;stroke-linejoin:round;transition:fill .4s;cursor:pointer}
+.mfig .sil{fill:#4a4a50}
+.mfig .mg{transition:fill .4s;cursor:pointer}
 .mfig .mg.sel{fill:var(--ac);filter:drop-shadow(0 0 4px rgb(var(--ac-rgb)/.7))}
 .minfo{margin:0;min-height:1.4em;text-align:center;font-size:13px;color:var(--mut)}
 .mfig.mini{flex-direction:row;gap:4px}
 .mfig.mini .mface{width:56px}
-.mfig.mini .mg{stroke-width:2;cursor:default}
+.mfig.mini .mg{cursor:default}
