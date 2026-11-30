@@ -10,6 +10,7 @@ import { esc } from '../core/html.js';
 import * as integ from './cockpit/integrations.js';
 import { banner } from './cockpit/ui.js';
 import { ACCENTS, accentOf, setAccent } from '../core/theme.js';
+import { LANGS, langOf } from '../core/i18n.js';
 import { KEY_AREAS, KEY_WRITES, describeScopes, apiUrls } from '../core/apikeys.js';
 
 // Server & Abgleich: set up the Supabase project, sign in, see when the data was last synced.
@@ -93,7 +94,9 @@ function cloudClick(t, ctx) {
 }
 
 // Darstellung: the accent colour, one round swatch per choice.
-const look = ctx => { const cur = accentOf(ctx.store); return `<section class="blk prose"><div class="bh"><h2>Darstellung</h2><p>Akzentfarbe</p></div><div class="ex"><div class="swatches" role="group" aria-label="Akzentfarbe">${ACCENTS.map(([k, l, c]) => `<button type="button" class="sw" data-a="accent" data-v="${k}" aria-pressed="${k === cur}" aria-label="Akzentfarbe ${l}" style="--sw:${c}"><i></i><span>${l}</span></button>`).join('')}</div><p class="note">Färbt Knöpfe, Ringe, Leuchten und die Muskelfigur. Gilt für dieses Gerät.</p></div></section>`; };
+const look = ctx => { const cur = accentOf(ctx.store); return `<section class="blk prose"><div class="bh"><h2>Darstellung</h2><p>Akzentfarbe</p></div><div class="ex"><div class="swatches" role="group" aria-label="Akzentfarbe">${ACCENTS.map(([k, l, c]) => `<button type="button" class="sw" data-a="accent" data-v="${k}" aria-pressed="${k === cur}" aria-label="Akzentfarbe ${l}" style="--sw:${c}"><i></i><span>${l}</span></button>`).join('')}</div><p class="note">Färbt Knöpfe, Ringe, Leuchten und die Muskelfigur. Gilt für dieses Gerät.</p>
+  <p class="fl note">Sprache</p><div class="tools" role="group" aria-label="Sprache">${LANGS.map(([k, l]) => `<button type="button" class="btn${k === langOf(ctx.store) ? ' pri' : ''}" data-a="lang" data-v="${k}" aria-pressed="${k === langOf(ctx.store)}" lang="${k}">${l}</button>`).join('')}</div>
+  <p class="note">Gilt für dieses Gerät. Deine eigenen Inhalte – Notizen, Gerichte, Übungen – bleiben wie geschrieben.</p></div></section>`; };
 
 const SC_NAME = 'Training loggen';
 
@@ -216,6 +219,8 @@ export function onClick(e, route, ctx) {
   if (at && at.dataset && /^cl(connect|login|sync|out|forget)$/.test(at.dataset.a)) { cloudClick(at, ctx); return; }
   if (at && at.dataset && /^ak(make|revoke|done|copy)$/.test(at.dataset.a)) { apiClick(at, ctx); return; }
   if (at && at.dataset && at.dataset.a === 'accent') { setAccent(ctx.store, at.dataset.v); if (ctx.rerender) ctx.rerender(); return; }
+  // the language is laid over the page as it is drawn: a reload draws everything anew
+  if (at && at.dataset && at.dataset.a === 'lang') { if (at.dataset.v !== langOf(ctx.store)) { ctx.store.set('ui.lang', at.dataset.v === 'en' ? 'en' : 'de'); location.reload(); } return; }
   if (at && at.dataset && integ.ACTIONS.includes(at.dataset.a)) return integ.onClick(e, route, ctx);
   if (at && at.dataset && at.dataset.a && at.dataset.a !== 'export') return arenaClick(at, ctx);
   const t = e.target.closest('[data-a="export"]');
