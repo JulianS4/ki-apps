@@ -1,7 +1,7 @@
 // Settings: backup, Apple Health shortcut guide, install hint.
 import { buildBackup, importBackup, STORAGE_FAILED } from '../core/backup.js';
 import { healthOf } from '../core/fitbit.js';
-import { today, dfmt } from '../core/dates.js';
+import { today, dfmt, ds } from '../core/dates.js';
 import { runMigrations } from '../core/migrate.js';
 import { photoStore } from './body/index.js';
 import { exportPhotos, importPhotos, mergeIndex } from './body/photos.js';
@@ -15,7 +15,8 @@ import { LANGS, langOf } from '../core/i18n.js';
 import { KEY_AREAS, KEY_WRITES, describeScopes, apiUrls } from '../core/apikeys.js';
 
 // Server & Abgleich: set up the Supabase project, sign in, see when the data was last synced.
-const hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${dfmt(d.toISOString().slice(0, 10))} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+// the local day, like the hours (toISOString would give the UTC day just after midnight)
+const hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${dfmt(ds(d))} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function cloudSection(ctx) {
   const s = ctx.cloud ? ctx.cloud.state() : { phase: 'off', msg: '' };
   const msg = s.msg ? `<p class="note err" aria-live="polite">${esc(s.msg)}</p>` : '<p class="note" aria-live="polite"></p>';
@@ -114,7 +115,7 @@ function cloudClick(t, ctx) {
 }
 
 // Darstellung: the accent colour, one round swatch per choice.
-const look = ctx => { const cur = accentOf(ctx.store); return `<section class="blk prose"><div class="bh"><h2>Darstellung</h2><p>Akzentfarbe</p></div><div class="ex"><div class="swatches" role="group" aria-label="Akzentfarbe">${ACCENTS.map(([k, l, c]) => `<button type="button" class="sw" data-a="accent" data-v="${k}" aria-pressed="${k === cur}" aria-label="Akzentfarbe ${l}" style="--sw:${c}"><i></i><span>${l}</span></button>`).join('')}</div><p class="note">Färbt Knöpfe, Ringe, Leuchten und die Muskelfigur. Gilt für dieses Gerät.</p>
+const look = ctx => { const cur = accentOf(ctx.store); return `<section class="blk prose"><div class="bh"><h2>Darstellung</h2><p>Akzentfarbe</p></div><div class="ex"><div class="swatches" role="group" aria-label="Akzentfarbe">${ACCENTS.map(([k, l, c]) => `<button type="button" class="sw" data-a="accent" data-v="${k}" aria-pressed="${k === cur}" aria-label="Akzentfarbe ${l}" style="--sw:${c}"><i></i><span>${l}</span></button>`).join('')}</div><p class="note">Färbt Knöpfe, Ringe und Leuchten. Gilt für dieses Gerät.</p>
   <p class="fl note">Sprache</p><div class="tools" role="group" aria-label="Sprache">${LANGS.map(([k, l]) => `<button type="button" class="btn${k === langOf(ctx.store) ? ' pri' : ''}" data-a="lang" data-v="${k}" aria-pressed="${k === langOf(ctx.store)}" lang="${k}">${l}</button>`).join('')}</div>
   <p class="note">Gilt für dieses Gerät. Deine eigenen Inhalte – Notizen, Gerichte, Übungen – bleiben wie geschrieben.</p></div></section>`; };
 

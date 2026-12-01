@@ -10,6 +10,7 @@ import { takeConflict, ATT_STORE } from './vault.js';
 import { idbBlobs } from '../body/photos.js';
 import * as finance from './finance.js';
 import * as notes from './notes.js';
+import { autoSources } from './inbox.js';
 
 let st = null, paste = '';
 const open = new Set();
@@ -24,14 +25,15 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const LABEL = { account: ['Konto', 'Konten'], cat: ['Kategorie', 'Kategorien'], tx: ['Buchung', 'Buchungen'], project: ['Projekt', 'Projekte'], log: ['Log-Eintrag', 'Log-Einträge'], pillar: ['Check-in', 'Check-ins'], note: ['Seite', 'Seiten'] };
 
 function sourcesHtml(ctx) {
-  const s = db.getRaw(ctx, 'sources') || {}, n = s.notion, o = s.obsidian;
+  const s = db.getRaw(ctx, 'sources') || {}, n = s.notion, o = s.obsidian, auto = autoSources(ctx), any = auto.notion || auto.obsidian;
   const counts = n && n.counts ? Object.entries(n.counts).filter(([, v]) => v).map(([k, v]) => plural(v, ...LABEL[k])).join(' · ') : '';
-  const card = (name, x, line) => `<section class="ccard"><div class="ch"><h2>${name}</h2><span class="pill ${x ? 'ok' : 'mute'}">${x ? 'eingespielt' : 'offen'}</span></div>
-  <p class="note">${x ? `Stand ${esc(stamp(x.at))}` : 'Noch nicht eingespielt'}</p>${line ? `<p class="src">${esc(line)}</p>` : ''}</section>`;
-  return `<section class="blk"><div class="bh"><h2>Quellen</h2><p>so aktuell wie die letzte Datei</p></div><div class="cgrid">
-  ${card('Notion', n, counts || (n ? 'keine Einträge' : 'Konten, Budget, Projekte, Business Log und Säulen-Check-in'))}
-  ${card('Obsidian', o, o ? `${esc(o.name || 'Vault')} · ${plural(o.notes || 0, 'Notiz', 'Notizen')}` : 'Notizen für Wissen und das 3D-Gehirn')}</div>
-  <p class="note">Was nur die App hat – Training, Recovery, Ernährung, Routinen, Körper und Arena – bleibt bei jedem Import unberührt. Einträge aus Notion änderst du in Notion; die nächste Datei bringt sie mit.</p></section>`;
+  // a source the server brings by itself is "automatisch", with the stand of its last check
+  const card = (name, x, line, a) => `<section class="ccard"><div class="ch"><h2>${name}</h2><span class="pill ${x || a ? 'ok' : 'mute'}">${a ? 'automatisch' : x ? 'eingespielt' : 'offen'}</span></div>
+  <p class="note">${a ? `Abgleich ${esc(stamp(a))}` : x ? `Stand ${esc(stamp(x.at))}` : 'Noch nicht eingespielt'}</p>${line ? `<p class="src">${esc(line)}</p>` : ''}</section>`;
+  return `<section class="blk"><div class="bh"><h2>Quellen</h2><p>${any ? 'automatisch alle 15 Minuten' : 'so aktuell wie die letzte Datei'}</p></div><div class="cgrid">
+  ${card('Notion', n, counts || (n ? 'keine Einträge' : 'Konten, Budget, Projekte, Business Log und Säulen-Check-in'), auto.notion)}
+  ${card('Obsidian', o, o ? `${esc(o.name || 'Vault')} · ${plural(o.notes || 0, 'Notiz', 'Notizen')}` : 'Notizen für Wissen und das 3D-Gehirn', auto.obsidian)}</div>
+  <p class="note">Was nur die App hat – Training, Recovery, Ernährung, Routinen, Körper und Arena – bleibt bei jedem Import unberührt. Einträge aus Notion änderst du in Notion; <span>${auto.notion ? 'der nächste Abgleich bringt sie mit.' : 'die nächste Datei bringt sie mit.'}</span>${auto.obsidian ? ' <span>Obsidian kommt vom PC, sobald er läuft.</span>' : ''}</p></section>`;
 }
 
 function previewHtml(ctx) {
@@ -62,7 +64,8 @@ ${esc(paste)}</textarea><div class="tools"><button class="btn" type="button" dat
 }
 
 export function render(route, ctx) {
-  const head = `${banner(ctx)}${hero('', 'Import', 'Notion und Obsidian sind deine Quellen. Claude baut daraus eine Life-OS-Datei – hier spielst du sie ein.')}`;
+  const a = autoSources(ctx);
+  const head = `${banner(ctx)}${hero('', 'Import', a.notion || a.obsidian ? 'Notion und Obsidian kommen automatisch über deinen Server. Eine Life-OS-Datei von Claude brauchst du nur noch bei Bedarf.' : 'Notion und Obsidian sind deine Quellen. Claude baut daraus eine Life-OS-Datei – hier spielst du sie ein.')}`;
   if (db.isDemo(ctx)) return `${head}<div class="ex"><p class="note">${esc(DEMO_NO_IMPORT)}</p></div>${sourcesHtml(ctx)}`;
   const csvOpen = open.has('csv') || finance.csvActive(), vOpen = open.has('vault') || notes.vaultActive();
   return `${head}${sourcesHtml(ctx)}

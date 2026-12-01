@@ -32,7 +32,7 @@ function overview(ctx, t) {
   <section class="blk"><div class="bh"><h2>Offene Aufgaben</h2><p>${open.length}</p></div>
   ${open.length ? `<ul class="list">${open.map(taskRow).join('')}</ul>` : '<p class="note">Keine offenen Aufgaben.</p>'}</section>
   <section class="blk"><div class="bh"><h2>Abteilungen</h2><p>Abschnitte der Ausbildung</p></div>
-  ${depts.length ? `<ul class="crows card-l">${depts.map(d => `<li${d === cur ? ' class="now"' : ''}><div class="nm"><b>${esc(d.name)}${d === cur ? ' <span class="pill hot">jetzt</span>' : ''}</b><small>${dfmt(d.from)} – ${d.to ? dfmt(d.to) : 'offen'}${d.note ? ' · ' + esc(d.note) : ''}</small></div>${editBtn('dept', d.id)}</li>`).join('')}</ul>` : ''}</section>
+  ${depts.length ? `<ul class="crows card-l">${depts.map(d => `<li${d === cur ? ' class="now"' : ''}><div class="nm"><b>${esc(d.name)}${d === cur ? ' <span class="pill hot">jetzt</span>' : ''}</b><small>${dfmt(d.from)} – ${d.to ? dfmt(d.to) : 'offen'}${d.note ? ' · ' + esc(d.note) : ''}</small></div>${editBtn('dept', d.id)}</li>`).join('')}</ul>` : '<p class="note">Noch keine Abteilung eingetragen.</p>'}</section>
   ${schoolBox(ctx, next[0] ? { id: 'school', subj: next[0].subj, about: `${next[0].subj} (Klassenarbeit ${dfmt(next[0].d)})` } : cur ? { id: 'school', about: cur.name, q: cur.name } : { id: 'school' })}`;
 }
 

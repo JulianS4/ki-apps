@@ -50,3 +50,11 @@ export async function applyInbox(ctx) {
   const n = await notion(ctx), o = await vault(ctx);
   return n || o ? { notion: n ? n.notion : 0, vault: o } : null;
 }
+
+// What the server brings by itself, with the stand of each (null: not set up). Import and
+// Einstellungen use it to say "automatisch" instead of asking for a file.
+export function autoSources(ctx) {
+  const at = v => (v && typeof v === 'object' && typeof v.at === 'string' ? v.at : null);
+  if (db.isDemo(ctx)) return { notion: null, obsidian: null, gcal: null };
+  return { notion: at(ctx.store.get('cx.inbox.notion')), obsidian: at(ctx.store.get('cx.inbox.vault')), gcal: at(ctx.store.get('cx.gcal')) };
+}

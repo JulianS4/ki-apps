@@ -317,6 +317,9 @@ textarea.tx{padding:10px 12px;min-height:80px;resize:vertical}
 .pcmp figcaption{font-size:13px;color:var(--mut);text-align:center;margin-top:4px}
 .wph{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;color:var(--ink)}
 .wph input{width:22px;height:22px;accent-color:var(--acc)}
+/* a tick box in a form row sits left of its text, not above it; the photo size stays on its line */
+.fg label.wph{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px}
+.note:has(> .wph){display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 /* Arena */
 .ascore{margin:4px 0 12px;font-size:26px;font-weight:700;font-stretch:100%;font-variant-numeric:tabular-nums}
 .atask{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px}
@@ -621,6 +624,8 @@ details.dsc .dbody .crows li:first-child{border-top:1px solid var(--line)}
 .ichart .note.miss{margin:8px 0 0}
 .per{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 .per .seg{margin-top:0}
+.per+p.note,.per+.warn+p.note{margin-bottom:16px}
+.hero .btn{white-space:nowrap}
 .per .cust{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .per .cust input{min-height:40px;width:auto}
 .per .cust span{color:var(--mut)}
@@ -836,6 +841,8 @@ dialog.more::backdrop{background:rgb(var(--bg0-rgb)/.7);backdrop-filter:blur(4px
 .w::after{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,rgb(var(--hi-rgb)/.25),transparent);pointer-events:none}
 .wh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .wh h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+/* the tile number stays beside its title; a long title wraps next to it */
+.wh h2{display:flex;align-items:baseline;min-width:0}.wh h2 .wn{flex:none}
 .wgo{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--edge);color:var(--ink);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
 .wgo:hover{border-color:var(--ac);box-shadow:var(--glow)}
 .wgo:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
@@ -896,17 +903,14 @@ dialog.more::backdrop{background:rgb(var(--bg0-rgb)/.7);backdrop-filter:blur(4px
   .w{grid-column:span 6}
   .w-agenda{grid-column:span 12}
 }
-@media(min-width:1100px){
+/* wide: rows of 12 without holes – agenda beside money+month and training+school ("dense" pulls school up) */
+@media(min-width:1240px){
+  .bento{grid-auto-flow:row dense}
   .w-agenda{grid-column:span 5;grid-row:span 2}
   .w-money{grid-column:span 4}
-  .w-month{grid-column:span 3}
-  .w-train{grid-column:span 4}
-  .w-school{grid-column:span 3}
-  .w-projects{grid-column:span 5}
-  .w-log{grid-column:span 4}
-  .w-agents{grid-column:span 3}
-  .w-pillars{grid-column:span 6}
-  .w-wissen{grid-column:span 6}
+  .w-month,.w-school{grid-column:span 3}
+  .w-train,.w-food,.w-recovery,.w-health,.w-agents,.w-pillars,.w-wissen{grid-column:span 4}
+  .w-projects,.w-log{grid-column:span 6}
 }
 
 /* ring gauges */
@@ -1104,11 +1108,6 @@ details.tdone>summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8p
 .sw{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 8px;border-radius:999px;border:1px solid var(--edge);background:rgb(255 255 255/.03);color:var(--hi);font:600 14px Archivo,sans-serif;cursor:pointer}
 .sw i{width:22px;height:22px;border-radius:50%;background:var(--sw);box-shadow:0 0 12px var(--sw)}
 .sw[aria-pressed=true]{border-color:var(--sw);box-shadow:0 0 0 1px var(--sw) inset}
-/* tiles of the overview, three per row on wide screens */
-@media(min-width:1100px){
-  .w-train,.w-food,.w-recovery,.w-health,.w-school,.w-agents{grid-column:span 4}
-  .w-projects,.w-log,.w-pillars,.w-wissen{grid-column:span 6}
-}
 /* the longer area names fit on one line */
 @media(min-width:900px){
   body{padding-left:276px}
@@ -1124,6 +1123,8 @@ details.tdone>summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8p
 .mlist li{display:grid;grid-template-columns:minmax(0,1fr) 90px 44px;align-items:center;gap:10px;font-size:14px}
 .mlist i{display:block;height:6px;border-radius:6px;background:linear-gradient(90deg,var(--ac) calc(var(--l) * 100%),rgb(255 255 255/.07) 0);box-shadow:0 0 10px rgb(var(--ac-rgb)/calc(var(--l) * .5))}
 .mlist b{text-align:right;font-family:var(--mono);font-size:12px;color:var(--mut)}
+/* phones: the muscle list in two columns, the bar under the name – half the scrolling to today's sets */
+@media(max-width:620px){.mlist{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}.mlist li{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;font-size:13px}.mlist i{grid-column:1/-1;grid-row:2}}
 /* the 3D muscle figure (WebGL); the drawn figure above is its fallback */
 /* fill visuals: water glass, protein shaker, banknote, battery (js/core/visuals.js) */
 .vrow{display:grid;grid-template-columns:76px minmax(0,1fr);gap:18px;align-items:center}

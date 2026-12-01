@@ -27,7 +27,7 @@ const triggersFor = (ctx, d, cycle) => {
 };
 const inputs = ctx => ({ morning: morningWithFitbit(ctx.store, map(ctx, 'rec.morning')), complaints: ctx.store.get('rec.complaints', []) || [], flags: map(ctx, 'rec.flags') });
 
-// Today's morning entry, with bed and wake times taken from the Week Routine
+// Today's morning entry, with bed and wake times taken from the week routine
 // until the person changes them.
 // The Fitbit fills bed and wake times while they are still the planned ones, and the pulse while it is empty.
 const entryFor = (ctx, d) => {
