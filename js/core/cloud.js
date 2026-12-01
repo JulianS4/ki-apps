@@ -115,6 +115,17 @@ export function createCloud({ raw, onChange = () => {}, reloadAll = () => {}, af
       },
       hideFresh() { ks.fresh = null; changed(); },
     },
+    // The Google consent link for Fitbit, made by the server function for the signed-in person.
+    async googleStart() {
+      const c = raw.get('cloud.conn');
+      const { data } = await (await client()).auth.getSession();
+      if (!c || !data || !data.session) throw new Error('Erst oben beim Server anmelden.');
+      let r;
+      try { r = await fetch(c.url.trim().replace(/\/$/, '') + '/functions/v1/lifeos/google/start', { method: 'POST', headers: { authorization: 'Bearer ' + data.session.access_token } }); } catch (e) { throw new Error('Server nicht erreichbar – bist du online?'); }
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.url) throw new Error(j.fehler || 'Die Server-Funktion lifeos kennt Google noch nicht – neue Version deployen (docs/fitbit.md).');
+      return j.url;
+    },
     boot,
     syncNow,
     async connect(url, key) {

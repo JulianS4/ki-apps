@@ -161,11 +161,11 @@ test('timer clock stands still while paused', () => {
 });
 
 // Review Focus 1: a day with only one or two of the three scores does not count.
-test('deloadTriggers ignore incomplete morning checks', () => {
+test('deloadTriggers: incomplete checks do not count for the scores, but a measured pulse (e.g. from the Fitbit) does', () => {
   const nights = { '2026-11-19': { schlaf: 2 }, '2026-11-22': { schlaf: 1 }, '2026-11-25': { schlaf: 2 } };
   assert.equal(on(deloadTriggers({ ...none, morning: nights }, T), 'schlaf3'), false);
   const morning = {};
   for (let i = 0; i < 14; i++) morning[addDays(T, -i)] = { puls: 50 };
   for (const d of ['2026-11-20', '2026-11-22', '2026-11-25']) morning[d] = { puls: 56 };
-  assert.equal(on(deloadTriggers({ ...none, morning }, T), 'puls'), false);
+  assert.equal(on(deloadTriggers({ ...none, morning }, T), 'puls'), true);
 });

@@ -82,14 +82,16 @@ export function deloadTriggers({ morning = {}, complaints = [], flags = {} }, to
   // Only complete checks count: a day with one or two scores is not a check yet.
   const last = n => Array.from({ length: n }, (_, i) => morning[addDays(today, -i)]).filter(e => checkSum(e) != null);
   const week = last(7);
-  const pulses = last(14).map(e => e.puls).filter(isNum);
+  // the pulse counts on every day it was measured (also by the Fitbit), not only with a full check
+  const measured = n => Array.from({ length: n }, (_, i) => morning[addDays(today, -i)]).filter(e => e && isNum(e.puls));
+  const pulses = measured(14).map(e => e.puls);
   // Median, not mean: the elevated days themselves must not lift the baseline.
   const base = pulses.length ? median(pulses) : null;
   const f = flags[mon(today)] || {};
   const on = {
     rot2: week.filter(e => { const s = checkSum(e); return s != null && s <= 8; }).length >= 2,
     schlaf3: week.filter(e => isNum(e.schlaf) && e.schlaf <= 2).length >= 3,
-    puls: base != null && week.filter(e => isNum(e.puls) && e.puls >= base + 5).length >= 3,
+    puls: base != null && measured(7).filter(e => e.puls >= base + 5).length >= 3,
     schmerz: complaints.some(c => !c.resolved && c.start && daysBetween(c.start, today) >= 3),
     leistung: !!f.leistung,
     stimmung: !!f.stimmung,

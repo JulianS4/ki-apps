@@ -1,5 +1,6 @@
 // Settings: backup, Apple Health shortcut guide, install hint.
 import { buildBackup, importBackup, STORAGE_FAILED } from '../core/backup.js';
+import { healthOf } from '../core/fitbit.js';
 import { today, dfmt } from '../core/dates.js';
 import { runMigrations } from '../core/migrate.js';
 import { photoStore } from './body/index.js';
@@ -65,6 +66,25 @@ function apiSection(ctx) {
   ${k.msg ? `<p class="note err" aria-live="polite">${esc(k.msg)}</p>` : ''}
   <p class="note">Der Server braucht dafür einmal die SQL-Datei <code>002_api.sql</code> und die Funktion <code>lifeos</code> – siehe <a href="${DOCS}" target="_blank" rel="noopener">Anleitung</a>.</p></div></section>`;
 }
+// Fitbit: the Google sign-in for the Google Health API; the data itself comes with the server's sync.
+let gMsg = '';
+function fitbitSection(ctx) {
+  const h = healthOf(ctx.store), again = !!h;
+  const state = !h ? 'Noch nicht verbunden.' : h.status === 'neu-verbinden'
+    ? '<b>Die Google-Anmeldung ist abgelaufen.</b> Im Testmodus von Google passiert das alle 7 Tage – einmal neu verbinden, dann läuft es wieder.'
+    : `Verbunden · Daten zuletzt geändert ${esc(hm(h.at))}`;
+  return `<section class="blk prose"><div class="bh"><h2>Fitbit</h2><p>${!h ? 'nicht verbunden' : h.status === 'neu-verbinden' ? 'Anmeldung abgelaufen' : 'verbunden'}</p></div><div class="ex">
+  <p>${state}</p>
+  <p class="note">Life OS liest über Google Health nur: Schlaf, Ruhepuls, HRV, Hauttemperatur, SpO2, Schritte und Trainings. Der Server holt sie alle 15 Minuten; Bettzeit und Ruhepuls landen im Morgen-Check.</p>
+  <div class="tools"><button class="btn pri" type="button" data-a="gconnect">${again ? 'Mit Google neu verbinden' : 'Mit Google verbinden'}</button></div>
+  ${gMsg ? `<p class="note err" aria-live="polite">${esc(gMsg)}</p>` : ''}</div></section>`;
+}
+function googleClick(ctx) {
+  if (!ctx.cloud || !ctx.cloud.googleStart) return;
+  gMsg = '';
+  ctx.cloud.googleStart().then(url => { location.href = url; }, e => { gMsg = String((e && e.message) || e); if (ctx.rerender) ctx.rerender(); });
+}
+
 function apiClick(t, ctx) {
   const a = t.dataset.a, keys = ctx.cloud && ctx.cloud.keys;
   if (!keys) return;
@@ -180,7 +200,7 @@ const INVALID = 'Keine gültige Backup-Datei';
 export function render(route, ctx) {
   const n = Object.keys(ctx.store.get('train.sess', {}) || {}).length, last = ctx.store.get('meta.lastBackup');
   return `${banner(ctx)}<div class="hero" style="grid-template-columns:1fr"><div><h1>Einstellungen</h1><p class="m">${arenaOnly(ctx.store) ? 'Backup, Arena und Einrichtung.' : 'Backup, Daten, Integrationen und Einrichtung – alles an einem Ort.'}</p></div></div>
-  ${arenaOnly(ctx.store) ? '' : cloudSection(ctx)}${!arenaOnly(ctx.store) && ctx.cloud && ctx.cloud.state().phase === 'on' ? apiSection(ctx) : ''}${look(ctx)}<section class="blk prose"><div class="bh"><h2>Backup</h2><p>${n} Trainingseinheiten · ${last ? 'letztes ' + dfmt(last) : 'noch keins'}</p></div>
+  ${arenaOnly(ctx.store) ? '' : cloudSection(ctx)}${!arenaOnly(ctx.store) && ctx.cloud && ctx.cloud.state().phase === 'on' ? apiSection(ctx) + fitbitSection(ctx) : ''}${look(ctx)}<section class="blk prose"><div class="bh"><h2>Backup</h2><p>${n} Trainingseinheiten · ${last ? 'letztes ' + dfmt(last) : 'noch keins'}</p></div>
   <div class="ex" style="--c:var(--k-core)"><p>${ctx.cloud && ctx.cloud.state().phase === 'on' ? 'Deine Daten liegen auf diesem Gerät und auf deinem Server. Ein Backup als Datei schadet trotzdem nicht. Speicher' : 'Alles liegt nur auf diesem Gerät, ohne Konto und ohne Cloud. Speicher'} ab und zu ein Backup, z. B. in die Dateien-App oder iCloud Drive.</p>
   <p class="note">Umzug aus der alten Hybrid-Training-App: dort „Backup speichern“, hier „Backup laden“.</p>${arenaConn(ctx) ? '<p class="note">Das Backup enthält auch deinen Arena-Zugang.</p>' : ''}
   <p class="note"><label class="wph"><input type="checkbox" id="withPhotos"${withPhotos ? ' checked' : ''}> mit Fotos</label> <span id="photoSize"></span></p>
@@ -218,6 +238,7 @@ export function onClick(e, route, ctx) {
   const at = e.target.closest('[data-a]');
   if (at && at.dataset && /^cl(connect|login|sync|out|forget)$/.test(at.dataset.a)) { cloudClick(at, ctx); return; }
   if (at && at.dataset && /^ak(make|revoke|done|copy)$/.test(at.dataset.a)) { apiClick(at, ctx); return; }
+  if (at && at.dataset && at.dataset.a === 'gconnect') { googleClick(ctx); return; }
   if (at && at.dataset && at.dataset.a === 'accent') { setAccent(ctx.store, at.dataset.v); if (ctx.rerender) ctx.rerender(); return; }
   // the language is laid over the page as it is drawn: a reload draws everything anew
   if (at && at.dataset && at.dataset.a === 'lang') { if (at.dataset.v !== langOf(ctx.store)) { ctx.store.set('ui.lang', at.dataset.v === 'en' ? 'en' : 'de'); location.reload(); } return; }

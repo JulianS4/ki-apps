@@ -1,5 +1,6 @@
 // Recovery views as HTML strings. Pure: everything comes in through `v`.
 import { esc } from '../../core/html.js';
+import { sleepHours } from '../../core/fitbit.js';
 import { battery } from '../../core/visuals.js';
 import { dfmt, dshort, addDays } from '../../core/dates.js';
 import { SIGH, MOBILITY, DELOAD_RULES } from './data.js';
@@ -22,7 +23,8 @@ function morning(v) {
     <label>Ins Bett<input type="time" data-a="bed" value="${esc(e.bed)}"></label>
     <label>Aufstehen<input type="time" data-a="wake" value="${esc(e.wake)}"></label>
     <label>Ruhepuls<input type="number" inputmode="numeric" min="30" max="120" data-a="puls" value="${e.puls == null ? '' : e.puls}" placeholder="optional"></label>
-  </div><p class="note">${dec(hoursInBed(e.bed, e.wake))} h im Bett${own ? '' : ' · aus deiner Week Routine'}</p></div>
+  </div><p class="note">${dec(hoursInBed(e.bed, e.wake))} h im Bett${v.fit && v.fit.bed && e.bed === v.fit.bed ? ' · von deiner Fitbit' : own ? '' : ' · aus deiner Week Routine'}</p>
+  ${v.fit && v.fit.sleep && v.fit.sleep.asleep ? `<p class="note">${sleepHours(v.fit.sleep)} geschlafen${v.fit.sleep.deep ? ` · Tiefschlaf ${v.fit.sleep.deep} min` : ''}${v.fit.sleep.rem ? ` · REM ${v.fit.sleep.rem} min` : ''}</p>` : ''}</div>
   <div class="vrow bat">${battery({ sum: v.amp ? v.sum : null, key: v.amp ? v.amp.key : '' })}${v.amp ? ampCard(v.amp, v.sum) : '<p class="note">Alle drei Werte eintragen – dann lädt die Batterie.</p>'}</div></section>`;
 }
 

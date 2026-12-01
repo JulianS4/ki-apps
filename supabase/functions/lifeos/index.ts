@@ -20,7 +20,7 @@ const AREAS = [
   ['finanzen', 'Finanzen & Investments', ['cx.accounts', 'cx.tx', 'cx.cats', 'cx.subs', 'cx.budgets', 'cx.fingoal']],
   ['arbeit', 'Arbeit & Lernen', ['cx.depts', 'cx.exams', 'cx.stasks']],
   ['ernaehrung', 'Ernährung', ['food.days', 'food.dishes', 'food.supps', 'food.shop', 'food.need', 'food.settings']],
-  ['gesundheit', 'Gesundheit', ['body.weight', 'body.log', 'body.quarter']],
+  ['gesundheit', 'Gesundheit', ['cx.health', 'body.weight', 'body.log', 'body.quarter']],
   ['training', 'Training', ['train.plan', 'train.sess']],
   ['recovery', 'Recovery', ['rec.morning', 'rec.weekly', 'rec.complaints', 'rec.flags', 'rec.cycle', 'rec.mobility', 'rec.blocks']],
   ['notizen', 'Wissen (Notizen)', ['cx.notes']],
@@ -96,6 +96,14 @@ async function today(db, uid, scopes, now) {
   if (canRead(scopes, 'ernaehrung')) {
     const e = obj(obj(get('food.days'))[d]);
     out.ernaehrung = { protein_g: arr(e.meals).reduce((s, m) => s + num(m && m.g), 0), wasser_ml: num(e.water) };
+  }
+  if (canRead(scopes, 'gesundheit') || canRead(scopes, 'recovery')) {
+    const h = obj(get('cx.health')), days = obj(h.days), v = obj(days[d]), y = obj(days[addDays(d, -1)]);
+    if (Object.keys(v).length || Object.keys(y).length) out.fitbit = {
+      letzte_nacht: v.sleep ? { schlaf_min: v.sleep.asleep ?? null, bett: v.sleep.bed ?? null, auf: v.sleep.wake ?? null, tief_min: v.sleep.deep ?? null, rem_min: v.sleep.rem ?? null } : null,
+      ruhepuls: v.rhr ?? null, hrv_ms: v.hrv ?? null, hauttemperatur_abweichung: v.temp ?? null, schritte_gestern: y.steps ?? null,
+      ...(h.status === 'neu-verbinden' ? { hinweis: 'Google-Anmeldung abgelaufen – in Life OS neu verbinden.' } : {}),
+    };
   }
   if (canRead(scopes, 'recovery')) {
     const m = obj(obj(get('rec.morning'))[d]), parts = ['schlaf', 'energie', 'muskeln'].map(k => m[k]);
@@ -537,6 +545,137 @@ async function calendarEvents(url, f, now) {
   return parseIcs(text, addDays(today, -7), addDays(today, 60));
 }
 
+// ---- Fitbit through the Google Health API ----
+// Sign-in once from Einstellungen: /google/start (with the app's Supabase session) gives the
+// Google consent link; Google sends the person back to /google/callback, where the refresh token
+// is stored in the server-only table google_tokens – never in the synced data. /sync then reads
+// the last 14 days into cx.health. Read-only scopes only.
+const GH = 'https://health.googleapis.com/v4/users/me';
+const G_SCOPES = ['sleep', 'health_metrics_and_measurements', 'activity_and_fitness'].map(x => `https://www.googleapis.com/auth/googlehealth.${x}.readonly`);
+const b64u = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+async function hmac(secret, text) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return [...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function makeState(uid, now, secret) { const payload = `${uid}.${Math.floor(now.getTime() / 1000)}`; return `${b64u(payload)}.${await hmac(secret, payload)}`; }
+async function readState(state, now, secret) {
+  try {
+    const [p, sig] = String(state || '').split('.'), payload = unb64u(p), [uid, ts] = payload.split('.');
+    if (!uid || !sig || sig !== await hmac(secret, payload)) return null;
+    return now.getTime() / 1000 - Number(ts) < 900 ? uid : null;
+  } catch { return null; }
+}
+const redirectUri = env => `${String(env.SUPABASE_URL || '').replace(/\/$/, '')}/functions/v1/lifeos/google/callback`;
+const form = o => new URLSearchParams(o).toString();
+
+async function google(req, url, seg, { db, env, f, now }) {
+  const secret = env.GOOGLE_CLIENT_SECRET || '';
+  if (seg[1] === 'start' && req.method === 'POST') {
+    const jwt = (/^Bearer\s+(.+)$/.exec((req.headers.get('authorization') || '').trim()) || [])[1];
+    const uid = jwt ? await db.userFromJwt(jwt) : null;
+    if (!uid) return fail(401, 'In Life OS anmelden, dann verbinden.');
+    if (!env.GOOGLE_CLIENT_ID || !secret) return fail(500, 'GOOGLE_CLIENT_ID und GOOGLE_CLIENT_SECRET sind in Supabase nicht gesetzt.');
+    const q = { client_id: env.GOOGLE_CLIENT_ID, redirect_uri: redirectUri(env), response_type: 'code', access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', scope: G_SCOPES.join(' '), state: await makeState(uid, now, secret) };
+    return reply(200, { url: 'https://accounts.google.com/o/oauth2/v2/auth?' + form(q) });
+  }
+  if (seg[1] === 'callback' && req.method === 'GET') {
+    const back = r => new Response(null, { status: 302, headers: { location: `${env.APP_URL || 'https://julians4.github.io/ki-apps/'}?google=${r}#einstellungen` } });
+    const uid = await readState(url.searchParams.get('state'), now, secret);
+    if (!uid) return back('state');
+    if (url.searchParams.get('error')) return back('abgelehnt');
+    const t = await f('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form({ code: url.searchParams.get('code') || '', client_id: env.GOOGLE_CLIENT_ID, client_secret: secret, redirect_uri: redirectUri(env), grant_type: 'authorization_code' }) });
+    const tok = t.ok ? await t.json() : null;
+    if (!tok || !tok.refresh_token) return back('fehler');
+    const id = await f(GH + '/identity', { headers: { authorization: 'Bearer ' + tok.access_token, accept: 'application/json' } });
+    if (!id.ok && /ACCOUNT_NOT_LINKED/.test(await id.text())) return back('nicht-verknuepft');
+    await db.putGoogleToken(uid, tok.refresh_token, tok.scope || '');
+    return back('ok');
+  }
+  return fail(404, 'Unbekannter Pfad.');
+}
+
+// ---- reading the health data ----
+const camel = t => t.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+const numOf = v => (typeof v === 'number' ? v : typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : null);
+const ymd = d => (d && d.year ? `${d.year}-${pad(d.month)}-${pad(d.day)}` : null);
+const localOf = (iso, off) => { const ms = Date.parse(iso) + (parseInt(off, 10) || 0) * 1000; const d = new Date(ms); return { date: d.toISOString().slice(0, 10), hm: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}` }; };
+// the value of a daily data point: the field whose name fits best, else the first number
+function dailyValue(o, prefer) {
+  const flat = [];
+  const walk = (x, depth) => { for (const [k, v] of Object.entries(x || {})) { if (k === 'date') continue; const n = numOf(v); if (n !== null) flat.push([k, n]); else if (v && typeof v === 'object' && depth < 2) walk(v, depth + 1); } };
+  walk(o, 0);
+  const hit = flat.find(([k]) => prefer.test(k)) || flat[0];
+  return hit ? hit[1] : null;
+}
+const DAILY = [['rhr', 'daily-resting-heart-rate', /beats|bpm|heartrate/i], ['hrv', 'daily-heart-rate-variability', /rmssd|millisecond|variab/i], ['spo2', 'daily-oxygen-saturation', /average|percent/i], ['temp', 'daily-sleep-temperature-derivations', /relative|deviation|delta|variation/i]];
+export function healthDays(old, add, today) {
+  const cut = addDays(today, -120), out = {};
+  for (const [d, v] of Object.entries(obj(old))) if (d >= cut) out[d] = v;
+  for (const [d, v] of Object.entries(add)) if (d >= cut) out[d] = { ...(out[d] || {}), ...v };
+  return out;
+}
+async function fitbitSync(db, uid, env, f, now) {
+  const tok = await db.googleToken(uid);
+  if (!tok) return { ok: false, fehler: 'Fitbit ist nicht verbunden – in Life OS unter Einstellungen „Mit Google verbinden“.' };
+  const [prev] = await db.read(uid, ['cx.health']), old = obj(prev && prev.value);
+  const t = await f('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, refresh_token: tok.refresh_token, grant_type: 'refresh_token' }) });
+  if (!t.ok) {
+    if (old.status !== 'neu-verbinden') await replace(db, uid, 'cx.health', () => ({ ...old, status: 'neu-verbinden' }));
+    return { ok: false, fehler: 'Die Google-Anmeldung ist abgelaufen – in Life OS unter Einstellungen „Mit Google neu verbinden“.' };
+  }
+  const access = await t.json();
+  if (access.refresh_token && access.refresh_token !== tok.refresh_token) await db.putGoogleToken(uid, access.refresh_token, access.scope || tok.scopes || '');
+  const H = { authorization: 'Bearer ' + access.access_token, accept: 'application/json' };
+  const today = berlinDay(now), from = addDays(today, -13), days = {}, felder = {}, fehlt = [];
+  const day = d => (days[d] = days[d] || {});
+  const get = async (type, path, init) => {
+    try {
+      const r = await f(`${GH}/dataTypes/${type}/dataPoints${path}`, { ...init, headers: { ...H, ...(init && init.body ? { 'content-type': 'application/json' } : {}) } });
+      if (!r.ok) { fehlt.push(`${type} (${r.status})`); return []; }
+      const j = await r.json(), list = arr(j.dataPoints || j.rollupDataPoints);
+      if (list[0]) felder[type] = Object.keys(obj(list[0][camel(type)] || list[0])).slice(0, 12);
+      return list;
+    } catch { fehlt.push(type); return []; }
+  };
+  for (const [k, type, prefer] of DAILY) for (const p of await get(type, '?pageSize=31')) {
+    const o = obj(p[camel(type)]), d = ymd(o.date) || (o.interval && o.interval.startTime ? localOf(o.interval.startTime, o.interval.startUtcOffset).date : null), v = dailyValue(o, prefer);
+    if (d && d >= from && v !== null) day(d)[k] = Math.round(v * 10) / 10;
+  }
+  const since = encodeURIComponent(`"${from}"`);
+  for (const p of await get('sleep', `:reconcile?pageSize=25&filter=${encodeURIComponent('sleep.interval.civil_end_time >= ')}${since}`)) {
+    const sl = obj(p.sleep), iv = obj(sl.interval);
+    if (!iv.startTime || !iv.endTime || (sl.metadata && sl.metadata.mainSleep === false)) continue;
+    const st = localOf(iv.startTime, iv.startUtcOffset), en = localOf(iv.endTime, iv.endUtcOffset), sum = obj(sl.summary);
+    const stage = n => { const x = arr(sum.stagesSummary).find(q => q && q.type === n); return x ? numOf(x.minutes) : null; };
+    const v = { bed: st.hm, wake: en.hm, asleep: numOf(sum.minutesAsleep), awake: numOf(sum.minutesAwake), deep: stage('DEEP'), rem: stage('REM'), light: stage('LIGHT') };
+    for (const [k, x] of Object.entries(v)) if (x === null) delete v[k];
+    if (en.date >= from) day(en.date).sleep = v;
+  }
+  const range = { range: { start: { date: { year: +from.slice(0, 4), month: +from.slice(5, 7), day: +from.slice(8, 10) }, time: { hours: 0 } }, end: { date: { year: +addDays(today, 1).slice(0, 4), month: +addDays(today, 1).slice(5, 7), day: +addDays(today, 1).slice(8, 10) }, time: { hours: 0 } } }, windowSizeDays: 1 };
+  for (const [k, type] of [['steps', 'steps'], ['azm', 'active-zone-minutes']]) for (const p of await get(type, ':dailyRollUp', { method: 'POST', body: JSON.stringify(range) })) {
+    const d = ymd(obj(p.civilStartTime).date), v = dailyValue(obj(p[camel(type)]), /sum|count|total/i);
+    if (d && v !== null) day(d)[k] = Math.round(v);
+  }
+  const workouts = [];
+  for (const p of await get('exercise', `:reconcile?pageSize=25&filter=${encodeURIComponent('exercise.interval.civil_end_time >= ')}${since}`)) {
+    const e = obj(p.exercise), iv = obj(e.interval), m = obj(e.metricsSummary);
+    if (!iv.startTime) continue;
+    const st = localOf(iv.startTime, iv.startUtcOffset), dur = parseInt(e.activeDuration, 10) || (Date.parse(iv.endTime) - Date.parse(iv.startTime)) / 1000;
+    const w = { id: String(p.name || p.dataPointId || iv.startTime).split('/').pop(), type: e.exerciseType || 'WORKOUT', date: st.date, start: st.hm, min: Math.round(dur / 60) };
+    const km = numOf(m.distanceMillimeters), hr = numOf(m.averageHeartRateBeatsPerMinute), kcal = numOf(m.caloriesKcal);
+    if (km) w.km = Math.round(km / 1e4) / 100;
+    if (hr) w.hr = Math.round(hr);
+    if (kcal) w.kcal = Math.round(kcal);
+    workouts.push(w);
+  }
+  const keep = new Map(arr(old.workouts).filter(w => w && w.date >= addDays(today, -120)).map(w => [w.id, w]));
+  for (const w of workouts) keep.set(w.id, w);
+  const next = { status: 'ok', days: healthDays(old.days, days, today), workouts: [...keep.values()].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 120) };
+  if (JSON.stringify({ ...old, at: undefined }) !== JSON.stringify({ ...next, at: undefined }) || !old.at) await replace(db, uid, 'cx.health', () => ({ at: now.toISOString(), ...next }));
+  return { ok: true, tage: Object.keys(days).length, trainings: workouts.length, ...(fehlt.length ? { fehlt } : {}), felder };
+}
+
 async function runSync(db, who, env, f, now) {
   if (!who.scopes.includes('sync')) throw new ApiError(403, 'Dieser Schlüssel darf den Abgleich nicht starten (Recht „sync“).');
   const out = {};
@@ -555,6 +694,9 @@ async function runSync(db, who, env, f, now) {
       out.kalender = { ok: true, termine: events.length };
     } catch (e) { out.kalender = { ok: false, fehler: e instanceof ApiError ? e.message : 'Kalender: unerwarteter Fehler.' }; if (!(e instanceof ApiError)) console.error(e); }
   } else out.kalender = { ok: false, fehler: 'GCAL_ICS_URL ist in Supabase nicht gesetzt.' };
+  if (env.GOOGLE_CLIENT_ID) {
+    try { out.fitbit = await fitbitSync(db, who.user_id, env, f, now); } catch (e) { console.error(e); out.fitbit = { ok: false, fehler: 'Fitbit: unerwarteter Fehler.' }; }
+  } else out.fitbit = { ok: false, fehler: 'GOOGLE_CLIENT_ID ist in Supabase nicht gesetzt.' };
   return out;
 }
 
@@ -566,6 +708,7 @@ export function createHandler({ db, now = () => new Date(), env = {}, fetch: f =
     const path = url.pathname.replace(/^.*?\/lifeos(?=\/|$)/, '').replace(/\/+$/, '') || '/';
     const seg = path.split('/').filter(Boolean);
     const isMcp = seg[0] === 'mcp';
+    if (seg[0] === 'google') { try { return await google(req, url, seg, { db, env, f, now: now() }); } catch (e) { console.error(e); return fail(500, 'Serverfehler.'); } }
     const auth = req.headers.get('authorization') || '';
     const key = /^Bearer\s+(lo_[A-Za-z0-9]+)$/.exec(auth.trim())?.[1] || (isMcp && /^lo_[A-Za-z0-9]+$/.test(seg[1] || '') ? seg[1] : '');
     if (!key) return fail(401, 'API-Schlüssel fehlt: Header "Authorization: Bearer lo_…".');
@@ -609,17 +752,25 @@ export function pgDb(base, serviceKey) {
   const rest = async (path, init = {}) => {
     const r = await fetch(base.replace(/\/$/, '') + '/rest/v1/' + path, { ...init, headers: { ...h, ...(init.headers || {}) } });
     if (!r.ok) throw new Error(`PostgREST ${r.status}: ${await r.text()}`);
-    return r.json();
+    const text = await r.text();
+    return text ? JSON.parse(text) : null;
   };
   const rpc = (fn, args) => rest('rpc/' + fn, { method: 'POST', body: JSON.stringify(args) });
   return {
     auth: (hash, method, path) => rpc('api_auth', { key_hash: hash, req_method: method, req_path: path }),
     read: (uid, keys) => rest(`kv?select=key,value,rev&deleted=is.false&user_id=eq.${encodeURIComponent(uid)}&key=in.(${keys.map(k => encodeURIComponent(`"${k}"`)).join(',')})`),
     put: (uid, k, val, base) => rpc('kv_api_put', { uid, k, val, base }),
+    // the app's signed-in person, from their Supabase session
+    async userFromJwt(jwt) {
+      const r = await fetch(base.replace(/\/$/, '') + '/auth/v1/user', { headers: { apikey: serviceKey, authorization: 'Bearer ' + jwt } });
+      return r.ok ? (await r.json()).id || null : null;
+    },
+    googleToken: async uid => (await rest(`google_tokens?select=refresh_token,scopes&user_id=eq.${encodeURIComponent(uid)}`) || [])[0] || null,
+    putGoogleToken: (uid, rt, scopes) => rest('google_tokens?on_conflict=user_id', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: uid, refresh_token: rt, scopes, updated_at: new Date().toISOString() }) }),
   };
 }
 
 if (typeof Deno !== 'undefined') {
   const env = n => Deno.env.get(n) || '';
-  Deno.serve(createHandler({ db: pgDb(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY') || env('SUPABASE_SECRET_KEY')), env: { NOTION_TOKEN: env('NOTION_TOKEN'), GCAL_ICS_URL: env('GCAL_ICS_URL') } }));
+  Deno.serve(createHandler({ db: pgDb(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY') || env('SUPABASE_SECRET_KEY')), env: { NOTION_TOKEN: env('NOTION_TOKEN'), GCAL_ICS_URL: env('GCAL_ICS_URL'), GOOGLE_CLIENT_ID: env('GOOGLE_CLIENT_ID'), GOOGLE_CLIENT_SECRET: env('GOOGLE_CLIENT_SECRET'), SUPABASE_URL: env('SUPABASE_URL'), APP_URL: env('APP_URL') } }));
 }

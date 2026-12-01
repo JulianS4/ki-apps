@@ -152,6 +152,20 @@ applyAccent(ctx.store);
 if (training.init) training.init(ctx);
 if (recovery.init) recovery.init(ctx);
 render();
+// Back from the Google sign-in for Fitbit: say how it went, then drop the hint from the address.
+{
+  const g = new URLSearchParams(location.search).get('google');
+  const GOOGLE_SAYS = {
+    ok: ['Fitbit verbunden ✓', 'Die Daten kommen mit dem nächsten Abgleich des Servers (bis zu 15 Minuten).'],
+    'nicht-verknuepft': ['Noch nicht verknüpft', 'Dein Google-Konto ist noch nicht mit Google Health verknüpft – in der Fitbit-/Google-Health-App anmelden und erneut verbinden.'],
+    abgelehnt: ['Abgebrochen', 'Die Verbindung mit Google wurde nicht erlaubt.'],
+  };
+  if (g) {
+    const [t, x] = GOOGLE_SAYS[g] || ['Verbinden hat nicht geklappt', 'Bitte in den Einstellungen nochmal „Mit Google verbinden“.'];
+    setTimeout(() => ctx.toast(t, x), 300);
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
+}
 if (langOf(raw) === 'en') startTranslation(document);
 ctx.cloud.boot();
 if (!persistent) ctx.setStatus('Speichern nicht möglich – privater Modus? Einträge gehen beim Schließen verloren.');

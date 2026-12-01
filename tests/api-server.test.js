@@ -253,3 +253,10 @@ test('the PC script uploads the vault: right needed, checked, stored once per ch
   assert.equal((await call('/v1/vault', { method: 'POST', body: { ...body, notes: [{ path: '../x.txt', text: 'x' }] } })).status, 400);
   assert.equal((await call('/v1/vault', { method: 'POST', body: { ...body, hash: 'kurz' } })).status, 400);
 });
+
+test('today for Claude includes last night and the recovery values from the Fitbit', async () => {
+  const { db, call } = await setup();
+  db.row('u1', 'cx.health', { at: 'x', status: 'ok', days: { '2026-11-29': { rhr: 54, hrv: 61.5, temp: -0.3, sleep: { asleep: 412, bed: '22:40', wake: '06:10', deep: 70, rem: 95 } }, '2026-11-28': { steps: 11234 } } });
+  const r = await json(await call('/v1/heute'));
+  assert.deepEqual(r.body.fitbit, { letzte_nacht: { schlaf_min: 412, bett: '22:40', auf: '06:10', tief_min: 70, rem_min: 95 }, ruhepuls: 54, hrv_ms: 61.5, hauttemperatur_abweichung: -0.3, schritte_gestern: 11234 });
+});

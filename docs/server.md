@@ -49,3 +49,7 @@ Wie Claude und andere Tools Life OS lesen und Einträge anlegen: [api.md](api.md
 ## Automatisch
 
 Notion, Google Kalender und die Pläne: [automatik.md](automatik.md).
+
+## Fitbit
+
+Schlaf, Puls, HRV und Trainings von der Uhr: [fitbit.md](fitbit.md).

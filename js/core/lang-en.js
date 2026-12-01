@@ -227,6 +227,15 @@ export const EN = {
   'Vordere Schulter': 'Front delts', 'Seitliche Schulter': 'Side delts', 'Hintere Schulter': 'Rear delts', 'Trapez': 'Traps', 'Oberer Rücken': 'Upper back', 'Rhomboiden': 'Rhomboids',
   'Abduktoren': 'Abductors', 'Adduktoren': 'Adductors', 'Antippen zeigt den Muskel': 'Tap shows the muscle',
   'Nicht trainiert': 'Not trained', 'Mindestens {n} Satz': 'At least {n} set', 'Ab {n} % der Sätze': 'From {n} % of the sets', 'Alle Sätze': 'All sets',
+  'Fitbit': 'Fitbit', 'automatisch': 'automatic', 'Anmeldung abgelaufen': 'Sign-in expired', 'HRV': 'HRV', 'Schlaf': 'Sleep', 'Schritte': 'Steps', 'Hauttemperatur': 'Skin temperature', 'SpO2': 'SpO2',
+  'Letzte Nächte': 'Recent nights', 'Nacht bis': 'Night until', 'Zeit': 'Time', 'Tief': 'Deep', 'REM': 'REM', 'Letzte Trainings von der Uhr': 'Latest workouts from the watch', 'Noch keine Werte von der Uhr.': 'No values from the watch yet.',
+  'Laufen': 'Running', 'Gehen': 'Walking', 'Radfahren': 'Cycling', 'Schwimmen': 'Swimming', 'Wandern': 'Hiking', 'Krafttraining': 'Strength training',
+  'Noch nicht verbunden.': 'Not connected yet.', 'Mit Google verbinden': 'Connect with Google', 'Mit Google neu verbinden': 'Reconnect with Google', 'von deiner Fitbit': 'from your Fitbit',
+  'Fitbit neu verbinden': 'Reconnect Fitbit', 'Die Google-Anmeldung ist abgelaufen – ein Tipp in den Einstellungen': 'The Google sign-in has expired – one tap in Settings',
+  'Die Google-Anmeldung ist abgelaufen.': 'The Google sign-in has expired.', 'Im Testmodus von Google passiert das alle 7 Tage – einmal neu verbinden, dann läuft es wieder.': 'In Google’s test mode this happens every 7 days – reconnect once and it runs again.',
+  'Life OS liest über Google Health nur: Schlaf, Ruhepuls, HRV, Hauttemperatur, SpO2, Schritte und Trainings. Der Server holt sie alle 15 Minuten; Bettzeit und Ruhepuls landen im Morgen-Check.': 'Through Google Health, Life OS only reads: sleep, resting pulse, HRV, skin temperature, SpO2, steps and workouts. The server fetches them every 15 minutes; bed time and resting pulse go into the morning check.',
+  'Abweichung': 'Deviation', 'Aktivzonen-Min.': 'active zone min.', 'Ø 7 Tage {n} ms': 'Ø 7 days {n} ms', 'Ø 7 Tage {n}': 'Ø 7 days {n}', '{n} Schritte': '{n} steps', '{n} Aktivzonen-Min.': '{n} active zone min.',
+  'Tiefschlaf {n} min': 'deep sleep {n} min', 'REM {n} min': 'REM {n} min', 'Abweichung · {n}.': 'Deviation · {n}.',
   'Montag': 'Monday', 'Dienstag': 'Tuesday', 'Mittwoch': 'Wednesday', 'Donnerstag': 'Thursday', 'Freitag': 'Friday', 'Samstag': 'Saturday', 'Sonntag': 'Sunday',
   'Januar': 'January', 'Februar': 'February', 'März': 'March', 'April': 'April', 'Juni': 'June', 'Juli': 'July', 'August': 'August', 'September': 'September', 'Oktober': 'October', 'Dezember': 'December',
 };
@@ -270,6 +279,8 @@ export const PATTERNS = [
   [/^Nächster Deload ab (.+)$/, 'Next deload from $1'],
   [/^(.+\?) \{n\} Zeiträume\. Werte in der Tabelle darunter\. Mit Pfeiltasten durch die Zeiträume gehen\.$/, '$1 {n} periods. Values in the table below. Use the arrow keys to move through the periods.'],
   [/^Zuletzt abgeglichen (.+)$/, 'Last synced $1'],
+  [/^(\{n\} h \{n\} min) geschlafen$/, '$1 asleep'],
+  [/^Verbunden · Daten zuletzt geändert (.+)$/, 'Connected · data last changed $1'],
   // long dates: Montag, 30. November 2026
   [/^([A-ZÄÖÜ][a-zäöü]+), \{n\}\. ([A-ZÄÖÜ][a-zäöü]+) \{n\}$/, '$1, {n} $2 {n}'],
 ];

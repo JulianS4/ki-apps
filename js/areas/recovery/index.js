@@ -1,6 +1,7 @@
 // Recovery area: morning check, mobility, breathing, recovery blocks,
 // week check and deload cycle. All state lives in the store (rec.*).
 import { ds, DAYS, dayIdx, addDays } from '../../core/dates.js';
+import { fitbitDay, morningWithFitbit, healthOf } from '../../core/fitbit.js';
 import { BLOCKS, CYCLE_ANCHOR, MOBILITY, RIR } from './data.js';
 import {
   checkSum, ampel, plannedBed, cycleInfo, mobilityFor, deloadTriggers, sundayOf, validDay,
@@ -24,11 +25,18 @@ const triggersFor = (ctx, d, cycle) => {
   const t = deloadTriggers(inputs(ctx), d);
   return cycle.deload ? { ...t, suggest: false, deload: true } : t;
 };
-const inputs = ctx => ({ morning: map(ctx, 'rec.morning'), complaints: ctx.store.get('rec.complaints', []) || [], flags: map(ctx, 'rec.flags') });
+const inputs = ctx => ({ morning: morningWithFitbit(ctx.store, map(ctx, 'rec.morning')), complaints: ctx.store.get('rec.complaints', []) || [], flags: map(ctx, 'rec.flags') });
 
 // Today's morning entry, with bed and wake times taken from the Week Routine
 // until the person changes them.
-const entryFor = (ctx, d) => ({ ...plannedBed(d), puls: null, ...map(ctx, 'rec.morning')[d] });
+// The Fitbit fills bed and wake times while they are still the planned ones, and the pulse while it is empty.
+const entryFor = (ctx, d) => {
+  const planned = plannedBed(d), stored = map(ctx, 'rec.morning')[d] || {}, fit = fitbitDay(ctx.store, d) || {}, e = { ...planned, puls: null, ...stored };
+  const untouched = (!stored.bed || stored.bed === planned.bed) && (!stored.wake || stored.wake === planned.wake);
+  if (fit.bed && fit.wake && untouched) { e.bed = fit.bed; e.wake = fit.wake; }
+  if (e.puls == null && fit.puls != null) e.puls = fit.puls;
+  return e;
+};
 function setMorning(ctx, patch) {
   const d = day(ctx), m = map(ctx, 'rec.morning');
   m[d] = { ...entryFor(ctx, d), ...patch };
@@ -133,6 +141,7 @@ export function render(route, ctx) {
     mob: { ...mobilityFor(d), done: s.mobility.done }, sat: wd === 'sa',
     blocks: BLOCKS[wd] || null, blockDone: map(ctx, 'rec.blocks')[d] || {}, weeklyDone: weeklyDone(ctx, d),
     cycle: s.cycle, trig: triggersFor(ctx, d, s.cycle),
+    fit: (() => { const h = healthOf(ctx.store), v = h && h.days[d]; return v ? { bed: v.sleep && v.sleep.bed, sleep: v.sleep || null } : null; })(),
   });
 }
 
