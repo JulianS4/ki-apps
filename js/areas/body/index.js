@@ -10,6 +10,7 @@ import { checkForm, cleanWeights, cleanLog, cleanTicks, cleanPhotos, measureDays
 import { overviewView, entryView, historyView, photosView, dayLine, fmtValue } from './view.js';
 import { idbPhotos, resizeImage } from './photos.js';
 import { lineChart } from './chart.js';
+import { glance } from './glance.js';
 
 export const dayOf = ctx => ds(ctx.now());
 const isDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
@@ -98,19 +99,9 @@ function pulseOf(ctx) {
   const pts = Object.entries(m).filter(([d, e]) => d >= from && d <= t && e && Number.isFinite(e.puls)).map(([d, e]) => ({ d, v: e.puls })).sort((a, b) => (a.d < b.d ? -1 : 1));
   return pts.length ? { last: pts[pts.length - 1], avg: Math.round(pts.reduce((a, p) => a + p.v, 0) / pts.length), n: pts.length } : null;
 }
-// The Fitbit at a glance: the latest values, the averages of the last 7 days, the last nights and workouts.
-function fitbitOf(ctx) {
-  const h = healthOf(ctx.store);
-  if (!h) return null;
-  const t = dayOf(ctx), dates = Object.keys(h.days).filter(d => d <= t).sort().reverse();
-  const latest = k => { for (const d of dates) { const v = h.days[d][k]; if (v != null) return { d, v }; } return null; };
-  const avg = k => { const xs = dates.filter(d => d > addDays(t, -7)).map(d => h.days[d][k]).filter(v => typeof v === 'number'); return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : null; };
-  return { at: h.at, status: h.status, rhr: latest('rhr'), hrv: latest('hrv'), spo2: latest('spo2'), temp: latest('temp'), steps: latest('steps'), azm: latest('azm'), avg: { rhr: avg('rhr'), hrv: avg('hrv'), steps: avg('steps') },
-    nights: dates.filter(d => h.days[d].sleep).slice(0, 7).map(d => ({ d, ...h.days[d].sleep })), workouts: (h.workouts || []).slice(0, 5) };
-}
 function overviewVM(ctx) {
   const { weights, log } = data(ctx), pick = id => last(series(weights, log, id));
-  return { pulse: pulseOf(ctx), fitbit: fitbitOf(ctx), quarter: { q: quarterOf(dayOf(ctx)), ...quarterStatus(quarterOf(dayOf(ctx)), data(ctx)) }, latest: { kg: pick('kg'), fat: pick('fat'), run5k: pick('run5k'), hang: pick('hang') } };
+  return { pulse: pulseOf(ctx), fitbit: glance(healthOf(ctx.store), dayOf(ctx)), today: dayOf(ctx), quarter: { q: quarterOf(dayOf(ctx)), ...quarterStatus(quarterOf(dayOf(ctx)), data(ctx)) }, latest: { kg: pick('kg'), fat: pick('fat'), run5k: pick('run5k'), hang: pick('hang') } };
 }
 // One curve per value with at least two entries; a single entry is a line.
 const mainWidth = () => (typeof document !== 'undefined' && document.getElementById('main') && document.getElementById('main').clientWidth) || 600;

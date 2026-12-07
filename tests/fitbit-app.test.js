@@ -53,16 +53,16 @@ test('Recovery: a raised resting pulse from the Fitbit counts as a deload sign',
   assert.match(html, /Ruhepuls erhöht<\/span><span class="s">trifft zu/);
 });
 
-test('Gesundheit: a Fitbit section with the last nights, HRV, resting pulse, steps and the latest runs', () => {
+test('Gesundheit: a Fitbit section at a glance – sleep, HRV, resting pulse, steps; no lists of nights or runs', () => {
   const ctx = mk();
   body.reload && body.reload(ctx);
   const html = body.render({ area: 'body', view: 'overview' }, ctx);
   assert.match(html, /<h2>Fitbit<\/h2>/);
   assert.match(html, /HRV[\s\S]*61,5 ms/);
   assert.match(html, /Ruhepuls[\s\S]*54 bpm/);
-  assert.match(html, /6 h 52 min/);
+  assert.match(html, /6 h 52/);
   assert.match(html, /11\.234 Schritte|11 234 Schritte|11234 Schritte/);
-  assert.match(html, /Laufen[\s\S]*5,12 km[\s\S]*31 min[\s\S]*Ø 138 bpm/);
+  assert.doesNotMatch(html, /Letzte Nächte|Laufen/);
 });
 
 test('Übersicht and Einstellungen: a Google sign-in that ran out asks to reconnect', () => {

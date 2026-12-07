@@ -76,3 +76,53 @@ test('glance: SpO2 and skin temperature only warn when something stands out', ()
 test('glance: nothing from the watch yet – null', () => {
   assert.equal(glance(null, T), null);
 });
+
+// ---- Task 2: the view on Gesundheit ----
+import { fitbitGlance, glanceLine } from '../js/areas/body/glanceview.js';
+import { createStore } from '../js/core/store.js';
+import { memBackend } from './helpers.js';
+import * as body from '../js/areas/body/index.js';
+
+const full = () => ({ status: 'ok', at: '2026-12-07T08:00:00.000Z', days: mkDays(40, i => ({ rhr: 52 + (i % 3), hrv: 45 + (i % 4), steps: i ? 8000 + i * 10 : 6430, sleep: { asleep: 400 + (i % 5) * 10, bed: '23:00', wake: '06:30' }, spo2: 96, temp: 0.2 })) });
+
+test('view: three cards – Schlaf, Erholung, Bewegung – each with a small graph that says its values', () => {
+  const html = fitbitGlance(glance(full(), T));
+  for (const h of ['Schlaf', 'Erholung', 'Bewegung']) assert.match(html, new RegExp(`<p class="k">${h}</p>`));
+  assert.equal((html.match(/<svg class="mg[^"]*" [^>]*role="img"/g) || []).length, 4); // sleep bars, pulse line, HRV line, step bars
+  assert.match(html, /aria-label="Schlaf, letzte 7 Nächte:[^"]*6 h 40[^"]*"/);
+  assert.match(html, /class="gl"/); // goal line at 8 h / 8000 steps
+  assert.match(html, /class="nb"/); // normal band behind pulse and HRV
+  assert.match(html, /6\.430/);
+  assert.match(html, /heute bisher/);
+  assert.match(html, /SpO2 96 %/);
+  assert.doesNotMatch(html, /Letzte Nächte|Letzte Trainings|<table/);
+});
+
+test('view: freshly connected – numbers without normal band or verdict', () => {
+  const html = fitbitGlance(glance({ days: mkDays(2, () => ({ rhr: 52, hrv: 40 })) }, T));
+  assert.match(html, /52 bpm/);
+  assert.doesNotMatch(html, /class="nb"/);
+  assert.doesNotMatch(html, /besser|schlechter|wie sonst/);
+  assert.match(html, /Noch keine Nacht/);
+});
+
+test('view: a warning stands out; a sign-in that ran out says so', () => {
+  const h = full(); h.days[T].spo2 = 92; h.status = 'neu-verbinden';
+  const html = fitbitGlance(glance(h, T));
+  assert.match(html, /class="note warnl"[^>]*>[^<]*SpO2 niedrig: 92 %/);
+  assert.match(html, /Anmeldung abgelaufen/);
+});
+
+test('view: the line for the overview tile', () => {
+  assert.equal(glanceLine(glance(full(), T)), 'Schlaf 6 h 40 · Ruhepuls 52 · 6.430 Schritte');
+  assert.equal(glanceLine(glance({ days: {} }, T)), '');
+  assert.equal(glanceLine(null), '');
+});
+
+test('view: Gesundheit uses the glance, and shows nothing of Fitbit without a watch', () => {
+  const store = createStore(memBackend()), ctx = { store, now: () => new Date(2026, 11, 7, 9, 0), rerender() {}, toast() {} };
+  assert.doesNotMatch(body.render({ area: 'body', view: 'overview' }, ctx), /<h2>Fitbit<\/h2>/);
+  store.set('cx.health', full());
+  const html = body.render({ area: 'body', view: 'overview' }, ctx);
+  assert.match(html, /<h2>Fitbit<\/h2>[\s\S]*<p class="k">Erholung<\/p>/);
+});

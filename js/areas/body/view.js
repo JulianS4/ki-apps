@@ -1,6 +1,6 @@
 // Körper views as HTML strings. Pure: everything comes in through `v`.
 import { esc } from '../../core/html.js';
-import { sleepHours, workoutName } from '../../core/fitbit.js';
+import { fitbitGlance } from './glanceview.js';
 import { dfmt } from '../../core/dates.js';
 import { FIELDS, MEASURES, GOALS, POSES } from './data.js';
 import { fmtNum, fmtTime } from './logic.js';
@@ -26,24 +26,6 @@ function quarterBlock(s) {
   return `<section class="blk"><div class="bh"><h2>Quartals-Check ${label}</h2><p>${s.done}/${s.total}</p></div>${items}</section>`;
 }
 
-const num1 = n => String(Math.round(n * 10) / 10).replace('.', ',');
-const de = n => new Intl.NumberFormat('de-DE').format(Math.round(n));
-function fitbitBlock(f) {
-  if (!f) return '';
-  const card = (k, b, span) => `<div class="card"><p class="k">${k}</p><b>${b}</b><span>${span}</span></div>`;
-  const cards = [
-    f.hrv ? card('HRV', `${num1(f.hrv.v)} ms`, `${dfmt(f.hrv.d)}${f.avg.hrv != null ? ` · Ø 7 Tage ${num1(f.avg.hrv)} ms` : ''}`) : '',
-    f.rhr ? card('Ruhepuls', `${Math.round(f.rhr.v)} bpm`, `${dfmt(f.rhr.d)}${f.avg.rhr != null ? ` · Ø 7 Tage ${num1(f.avg.rhr)}` : ''}`) : '',
-    f.nights[0] ? card('Schlaf', sleepHours(f.nights[0]), `${dfmt(f.nights[0].d)} · ${f.nights[0].bed}–${f.nights[0].wake}`) : '',
-    f.steps ? card('Schritte', `${de(f.steps.v)} Schritte`, `${dfmt(f.steps.d)}${f.azm && f.azm.d === f.steps.d ? ` · ${f.azm.v} Aktivzonen-Min.` : ''}`) : '',
-    f.temp ? card('Hauttemperatur', `${f.temp.v > 0 ? '+' : ''}${num1(f.temp.v)} °C`, `Abweichung · ${dfmt(f.temp.d)}`) : '',
-    f.spo2 ? card('SpO2', `${num1(f.spo2.v)} %`, dfmt(f.spo2.d)) : '',
-  ].join('');
-  const nights = f.nights.length ? `<details class="tbld"><summary>Letzte Nächte</summary><div class="tblw"><table class="tbl"><thead><tr><th>Nacht bis</th><th>Schlaf</th><th>Zeit</th><th>Tief</th><th>REM</th></tr></thead><tbody>${f.nights.map(n => `<tr><td>${dfmt(n.d)}</td><td>${sleepHours(n)}</td><td>${esc(n.bed || '')}–${esc(n.wake || '')}</td><td>${n.deep ?? '–'} min</td><td>${n.rem ?? '–'} min</td></tr>`).join('')}</tbody></table></div></details>` : '';
-  const ws = f.workouts.length ? `<ul class="rows">${f.workouts.map(w => `<li><span class="nm"><b>${esc(workoutName(w.type))}</b><small>${dfmt(w.date)} · ${esc(w.start)}</small></span><span class="val">${[w.km ? `${String(w.km).replace('.', ',')} km` : '', `${w.min} min`, w.hr ? `Ø ${w.hr} bpm` : ''].filter(Boolean).join(' · ')}</span></li>`).join('')}</ul>` : '';
-  return `<section class="blk"><div class="bh"><h2>Fitbit</h2><p>${f.status === 'neu-verbinden' ? 'Anmeldung abgelaufen' : 'automatisch'}</p></div>${cards ? `<div class="cards">${cards}</div>` : '<p class="empty">Noch keine Werte von der Uhr.</p>'}${nights}${ws ? `<p class="note fl">Letzte Trainings von der Uhr</p>${ws}` : ''}</section>`;
-}
-
 export function overviewView(v) {
   const card = (k, b, span) => `<div class="card"><p class="k">${k}</p><b>${b}</b><span>${span}</span></div>`;
   const kg = v.latest.kg, cards = [
@@ -52,7 +34,7 @@ export function overviewView(v) {
     v.latest.run5k ? card('5 km', fmtValue('run5k', v.latest.run5k.y), dfmt(v.latest.run5k.date)) : '',
     v.latest.hang ? card('Dead-Hang', fmtValue('hang', v.latest.hang.y), dfmt(v.latest.hang.date)) : '',
   ].join('');
-  return hero(`Ziel ${GOALS.kg} kg · Körperfett ${GOALS.fat.join('–')} %`, 'Gesundheit') + fitbitBlock(v.fitbit) + quarterBlock(v.quarter)
+  return hero(`Ziel ${GOALS.kg} kg · Körperfett ${GOALS.fat.join('–')} %`, 'Gesundheit') + fitbitGlance(v.fitbit, v.today) + quarterBlock(v.quarter)
     + `<section class="blk"><div class="cards">${cards}</div>
     <div class="tools" style="margin-top:12px"><a class="btn pri" href="#koerper/messung">Messung eintragen</a></div></section>`
     + (v.pulse ? `<section class="blk"><div class="bh"><h2>Ruhepuls</h2><p>letzte 30 Tage</p></div><div class="cards"><a class="card" href="#recovery/woche"><p class="k">Zuletzt</p><b>${v.pulse.last.v} bpm</b><span>${dfmt(v.pulse.last.d)} · Ø 30 Tage ${v.pulse.avg} bpm · ${v.pulse.n} ${v.pulse.n === 1 ? 'Messung' : 'Messungen'}</span></a></div><p class="note">aus dem Morgen-Check in Recovery</p></section>` : '');

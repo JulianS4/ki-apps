@@ -1222,3 +1222,26 @@ header.top .tabs{min-width:0;overflow-x:auto;scrollbar-width:none;white-space:no
 header.top .tabs::-webkit-scrollbar{display:none}
 header.top .tabs a{flex:none}
 @media(max-width:600px){header.top:has(.tabs) .fchip{display:none}.fchip{margin-left:0}}
+/* Paket 7: Fitbit at a glance – three cards with small graphs */
+.fgcards{grid-template-columns:repeat(auto-fit,minmax(min(100%,17em),1fr));align-items:stretch}
+.card.fgc{gap:4px}
+.fgv{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.fgv small{flex-basis:100%;font-size:13px;color:var(--mut)}
+.card .fgv b{font-size:24px;font-variant-numeric:tabular-nums}
+.vd{font-size:13px;font-weight:600;color:var(--mut)}
+.vd.good span{color:var(--acc)}.vd.bad span{color:var(--warn)}
+.fgr+.fgr{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.mg{display:block;width:100%;height:auto;margin-top:8px;overflow:visible}
+.mg rect{fill:var(--mut);opacity:.45}
+.mg rect.on{fill:var(--acc);opacity:1}
+.mg rect.nb{fill:var(--tint);opacity:1}
+.mg .bl{stroke:var(--line);stroke-width:1}
+.mg .gl{stroke:var(--mut);stroke-width:1.5;stroke-dasharray:4 4}
+.mg .lp{fill:none;stroke:var(--acc);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.mg circle.on{fill:var(--acc);stroke:var(--card);stroke-width:2}
+.mg circle.hit{fill:transparent}
+.mgx{display:flex;justify-content:space-around;font-size:11px;color:var(--mut);margin-top:2px}
+.mgx.ends{justify-content:space-between}
+.card.fgc>.note{font-size:12px}
+.warnl{color:var(--warn);font-weight:600}
+.warnl::before{content:"⚠ "}
