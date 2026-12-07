@@ -99,7 +99,7 @@ function scoreTile(ctx, t) {
   const wk = week.some(h => h.score !== null) ? pills(week.map(h => ({ label: dshort(h.day).replace(/\.$/, ''), long: dfmt(h.day), v: h.score || 0 })), { label: 'Tages-Score der letzten 7 Tage' }) : '';
   const hb = due.length ? `<div class="hbtns">${due.map(h => habitBtn(h, !!(map[t] && map[t][h.id]), t)).join('')}</div>` : `<p class="note"><a href="#routinen/gewohnheiten">Gewohnheiten anlegen ›</a></p>`;
   const body = `<div class="sgrid"><div class="sring">${scoreRing(s)}<p class="note">${fromLine(s)}</p></div>${areaRows(s, { bits: false })}
-  <div class="sside">${wk}<p class="note">Fokus heute ${fmin} min · <a href="#fokus">Timer ›</a></p>${hb}</div></div>`;
+  <div class="sside">${wk}<p class="note">Fokus heute ${fmin} min <a href="#fokus">Timer ›</a></p>${hb}</div></div>`;
   return tile('score', 'Tages-Score', '#score', 'Details', body, 'aus Training, Recovery, Ernährung, Aufgaben, Fokus, Budget, Routinen und Gewohnheiten');
 }
 

@@ -82,3 +82,37 @@ test('pages: the overview has a score tile with today’s habits', () => {
   assert.match(html, /Tages-Score/);
   assert.match(html, /data-a="habit"/);
 });
+
+test('cross-cutting: focus sessions and habits travel to the server, the running timer stays here', async () => {
+  const { syncable } = await import('../js/core/sync.js');
+  assert.equal(syncable('focus.days'), true);
+  assert.equal(syncable('focus.run'), false);
+  assert.equal(syncable('rout.habits'), true);
+  assert.equal(syncable('rout.habitdays'), true);
+});
+
+test('cross-cutting: a backup adds habit ticks and focus days per day instead of replacing them', async () => {
+  const { importBackup } = await import('../js/core/backup.js');
+  const ctx = mk();
+  ctx.store.set('rout.habitdays', { [T]: { h1: true } });
+  ctx.store.set('focus.days', { [T]: [{ id: 'a', min: 25, kind: 'sonst', ref: '' }] });
+  importBackup({ app: 'ki-apps', v: 1, data: { 'rout.habitdays': { '2026-12-01': { h1: true } }, 'focus.days': { '2026-12-01': [{ id: 'b', min: 10, kind: 'sonst', ref: '' }] } } }, ctx.store);
+  assert.deepEqual(Object.keys(ctx.store.get('rout.habitdays')).sort(), ['2026-12-01', T]);
+  assert.deepEqual(Object.keys(ctx.store.get('focus.days')).sort(), ['2026-12-01', T]);
+});
+
+test('cross-cutting: the new pages speak English', async () => {
+  const { tr } = await import('../js/core/i18n.js');
+  const pairs = [['Tages-Score', 'Daily score'], ['Noch zu wenig Daten', 'Not enough data yet'], ['aus 3 von 5 Bereichen', 'from 3 of 5 areas'], ['Gewohnheiten', 'Habits'], ['Fokus', 'Focus'],
+    ['Neue Gewohnheit', 'New habit'], ['Pomodoro 25 / 5', 'Pomodoro 25 / 5'], ['Fokus bis 19:30', 'Focus until 19:30'], ['Morgen-Check 12/15', 'Morning check 12/15'], ['Protein 140 / 160 g', 'Protein 140 / 160 g'],
+    ['2 Aufgaben', '2 tasks'], ['50 min Fokus', '50 min focus'], ['Routinen 9/10', 'Routines 9/10'], ['Gewohnheiten 3/3', 'Habits 3/3'], ['läuft noch', 'still running'], ['4 Tage', '4 days'], ['beste 5', 'best 5'],
+    ['Lernen & Karriere', 'Learning & career'], ['Produktivität', 'Productivity'], ['Disziplin', 'Discipline'], ['Heute 1 von 2 erledigt.', 'Today 1 of 2 done.'], ['Fokus · Runde 2', 'Focus · round 2']];
+  for (const [de, en] of pairs) assert.equal(tr(de), en, de);
+});
+
+test('cross-cutting: the new files are cached for offline use, cache v28', async () => {
+  const fs = await import('node:fs');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /ki-apps-v28/);
+  for (const f of ['js/areas/score/logic.js', 'js/areas/score/data.js', 'js/areas/score/index.js', 'js/areas/focus/logic.js', 'js/areas/focus/index.js', 'js/areas/routines/habits.js', 'js/areas/routines/habitsview.js']) assert.ok(sw.includes(`'${f}'`), f);
+});

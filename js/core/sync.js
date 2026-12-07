@@ -6,7 +6,7 @@
 import { merge } from './merge.js';
 
 // Area data travels; device settings, examples, connections and the sync state stay here.
-const SYNC = /^(cx\.(?!demo$)[\w.]+|train\.\w+|food\.\w+|rec\.\w+|rout\.\w+|body\.(weight|log|quarter))$/;
+const SYNC = /^(cx\.(?!demo$)[\w.]+|train\.\w+|food\.\w+|rec\.\w+|rout\.\w+|focus\.days|body\.(weight|log|quarter))$/;
 export const syncable = key => SYNC.test(key);
 
 const meta = (raw, k, d) => { const v = raw.get('sync.' + k, d); return v == null ? d : v; };
