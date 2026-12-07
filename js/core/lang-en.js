@@ -323,6 +323,14 @@ export const EN = {
   'Sicher? Haken werden mit gelöscht': 'Sure? The ticks are deleted too', 'Name fehlt': 'Name missing', 'Gib der Gewohnheit einen Namen.': 'Give the habit a name.', 'z. B. {n} Minuten lesen': 'e.g. read for {n} minutes',
   'Tages-Score der letzten {n} Tage': 'Daily score of the last {n} days', 'Vorheriger Tag': 'Previous day', 'Nächster Tag': 'Next day', 'kein Score': 'no score',
   'Die letzten {n} Monate: dunkel alle Gewohnheiten erledigt, halb einige, hell keine': 'The last {n} months: dark all habits done, half some, light none',
+  // ---- Paket 7: Fitbit at a glance ----
+  'Erholung': 'Recovery', 'Bewegung': 'Activity', 'besser als sonst': 'better than usual', 'schlechter als sonst': 'worse than usual', 'wie sonst': 'as usual',
+  'letzte Nacht': 'last night', 'heute bisher': 'today so far', 'Linie: {n} h': 'Line: {n} h', 'Linie: {n} Schritte': 'Line: {n} steps', 'auf einen Blick': 'at a glance',
+  'Mehr Details in der Google-Health-App.': 'More detail in the Google Health app.', 'Grau: dein Normalbereich der letzten {n} Tage': 'Grey: your normal range of the last {n} days',
+  'Noch keine Nacht von der Uhr.': 'No night from the watch yet.', 'Noch keine Schritte von der Uhr.': 'No steps from the watch yet.', 'Noch kein Ruhepuls und keine HRV von der Uhr.': 'No resting pulse or HRV from the watch yet.',
+  'SpO{n} niedrig: {n} %': 'SpO{n} low: {n} %', 'SpO{n} {n} %': 'SpO{n} {n} %', 'Hauttemperatur +{n} °C': 'Skin temperature +{n} °C', 'Hauttemperatur -{n} °C': 'Skin temperature -{n} °C', 'Hauttemperatur {n} °C': 'Skin temperature {n} °C',
+  'Schlaf {n} h {n}': 'Sleep {n} h {n}', 'Ruhepuls {n}': 'Resting pulse {n}', 'normal {n} h {n}': 'normal {n} h {n}', 'normal {n} bpm': 'normal {n} bpm', 'normal {n} ms': 'normal {n} ms', 'normal {n}': 'normal {n}',
+  'Schlaf, letzte {n} Nächte': 'Sleep, last {n} nights', 'Ruhepuls, letzte {n} Tage': 'Resting pulse, last {n} days', 'HRV, letzte {n} Tage': 'HRV, last {n} days',
 };
 
 // Recurring sentences with a part that varies; captured parts are looked up too.

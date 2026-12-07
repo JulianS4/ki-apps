@@ -110,9 +110,9 @@ test('cross-cutting: the new pages speak English', async () => {
   for (const [de, en] of pairs) assert.equal(tr(de), en, de);
 });
 
-test('cross-cutting: the new files are cached for offline use, cache v29', async () => {
+test('cross-cutting: the new files are cached for offline use, cache v30', async () => {
   const fs = await import('node:fs');
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /ki-apps-v29/);
+  assert.match(sw, /ki-apps-v30/);
   for (const f of ['js/areas/score/logic.js', 'js/areas/score/data.js', 'js/areas/score/index.js', 'js/areas/focus/logic.js', 'js/areas/focus/index.js', 'js/areas/routines/habits.js', 'js/areas/routines/habitsview.js']) assert.ok(sw.includes(`'${f}'`), f);
 });

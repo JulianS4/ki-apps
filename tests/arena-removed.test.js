@@ -30,9 +30,9 @@ test('arena removed: an old arena access on the device is cleared at start', () 
   for (const k of ['arena.conn', 'arena.cache', 'app.full']) assert.equal(store.get(k), null, k);
 });
 
-test('arena removed: no arena or Firebase code is shipped, cache v29', () => {
+test('arena removed: no arena or Firebase code is shipped, cache v30', () => {
   const sw = read('sw.js');
-  assert.match(sw, /ki-apps-v29/);
+  assert.match(sw, /ki-apps-v30/);
   assert.doesNotMatch(sw, /arena|firebase/i);
   assert.equal(fs.existsSync(new URL('../js/areas/arena', import.meta.url)), false);
   assert.doesNotMatch(read('js/app.js'), /arena/i);

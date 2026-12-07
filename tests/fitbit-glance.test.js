@@ -126,3 +126,29 @@ test('view: Gesundheit uses the glance, and shows nothing of Fitbit without a wa
   const html = body.render({ area: 'body', view: 'overview' }, ctx);
   assert.match(html, /<h2>Fitbit<\/h2>[\s\S]*<p class="k">Erholung<\/p>/);
 });
+
+// ---- Task 3: overview tile, English, offline cache ----
+import * as home from '../js/areas/cockpit/home.js';
+import fs from 'node:fs';
+
+test('overview: the Gesundheit tile has the Fitbit line', () => {
+  const store = createStore(memBackend()), ctx = { store, now: () => new Date(2026, 11, 7, 9, 0), rerender() {}, toast() {} };
+  store.set('cx.health', full());
+  assert.match(home.render({ area: 'cockpit' }, ctx), /w-health[\s\S]*Schlaf 6 h 40 · Ruhepuls 52 · 6\.430 Schritte/);
+});
+
+test('english: the glance speaks English', async () => {
+  const { tr } = await import('../js/core/i18n.js');
+  const pairs = [['Erholung', 'Recovery'], ['Bewegung', 'Activity'], ['besser als sonst', 'better than usual'], ['schlechter als sonst', 'worse than usual'], ['wie sonst', 'as usual'],
+    ['letzte Nacht', 'last night'], ['heute bisher', 'today so far'], ['Linie: 8 h', 'Line: 8 h'], ['Linie: 8.000 Schritte', 'Line: 8.000 steps'], ['auf einen Blick', 'at a glance'],
+    ['Mehr Details in der Google-Health-App.', 'More detail in the Google Health app.'], ['Grau: dein Normalbereich der letzten 30 Tage', 'Grey: your normal range of the last 30 days'],
+    ['Noch keine Nacht von der Uhr.', 'No night from the watch yet.'], ['Noch keine Schritte von der Uhr.', 'No steps from the watch yet.'], ['Noch kein Ruhepuls und keine HRV von der Uhr.', 'No resting pulse or HRV from the watch yet.'],
+    ['SpO2 niedrig: 92 %', 'SpO2 low: 92 %'], ['Schlaf 6 h 40 · Ruhepuls 52 · 6.430 Schritte', 'Sleep 6 h 40 · Resting pulse 52 · 6.430 steps'], ['normal 52 bpm', 'normal 52 bpm']];
+  for (const [d, e] of pairs) assert.equal(tr(d), e, d);
+});
+
+test('offline: the glance files are cached, cache v30', () => {
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /ki-apps-v30/);
+  for (const f of ['js/areas/body/glance.js', 'js/areas/body/glanceview.js']) assert.ok(sw.includes(`'${f}'`), f);
+});

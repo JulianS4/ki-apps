@@ -3,6 +3,8 @@
 // names its source; each tile leads to its area for the details.
 import { esc } from '../../core/html.js';
 import { healthOf } from '../../core/fitbit.js';
+import { glance } from '../body/glance.js';
+import { glanceLine } from '../body/glanceview.js';
 import { gcalOn, gcalTime } from './gcal.js';
 import { dfmt, dshort, dayIdx, DAYS, DN, ds, monday } from '../../core/dates.js';
 import { nowNext } from '../../core/schedule.js';
@@ -158,7 +160,8 @@ function healthTile(ctx) {
   if (!b) return tile('health', 'Gesundheit', '#koerper', 'Öffnen', '<p class="note">Keine Daten.</p>');
   const kg = b.kg ? `<b class="big">${fmtNum(b.kg.y)} kg</b><span class="sub">${esc(toGoal(b.kg.y))}</span>` : '<b class="big">–</b><p class="note">Gewicht fehlt · <a href="#koerper/messung">Messung eintragen ›</a></p>';
   const q = b.quarter;
-  return tile('health', 'Gesundheit', '#koerper', 'Öffnen', `${kg}<p class="note">Quartals-Check ${esc(q.q.slice(5))} · ${q.done}/${q.total}</p>`, b.kg ? `Gewicht vom ${dfmt(b.kg.date)}` : '');
+  const fit = glanceLine(safe(() => glance(healthOf(ctx.store), ds(ctx.now()))));
+  return tile('health', 'Gesundheit', '#koerper', 'Öffnen', `${kg}${fit ? `<p class="fitl">${esc(fit)}</p>` : ''}<p class="note">Quartals-Check ${esc(q.q.slice(5))} · ${q.done}/${q.total}</p>`, b.kg ? `Gewicht vom ${dfmt(b.kg.date)}` : '');
 }
 
 function schoolTile(ctx, t) {

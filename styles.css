@@ -1245,3 +1245,4 @@ header.top .tabs a{flex:none}
 .card.fgc>.note{font-size:12px}
 .warnl{color:var(--warn);font-weight:600}
 .warnl::before{content:"⚠ "}
+.fitl{margin:6px 0 0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
