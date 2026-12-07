@@ -1183,12 +1183,13 @@ details.tdone>summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8p
 .sareas li.off{opacity:.55}
 .sat{display:flex;align-items:baseline;gap:8px}
 .sat b:first-child{font-weight:600;font-size:14.5px}
-.sat .sw{font-size:12px;color:var(--mut)}
+.sat .swt{font-size:12px;color:var(--mut)}
 .sat .sv{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:500}
 .sareas .pbar{margin:6px 0 0}
 .sareas .note{margin:6px 0 0;font-size:13.5px}
 .sday{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .sday b{min-width:90px;text-align:center}
+.sday .btn{min-width:44px;justify-content:center;font-size:20px}
 .btn.dis{opacity:.35;pointer-events:none}
 .shead .wsplit{margin-bottom:16px}
 .sfrom{margin:0 0 10px;font-weight:600}
@@ -1244,3 +1245,8 @@ details.tdone>summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8p
 @media(min-width:700px){.w-score{grid-column:span 12}}
 @media(min-width:900px){.sgrid{grid-template-columns:auto minmax(0,1.2fr) minmax(0,1fr);gap:24px}}
 @media(min-width:1240px){.w-score{grid-column:span 12}}
+/* top bar on phones: tabs scroll sideways instead of overlapping; the focus chip gives way to tabs */
+header.top .tabs{min-width:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+header.top .tabs::-webkit-scrollbar{display:none}
+header.top .tabs a{flex:none}
+@media(max-width:600px){header.top:has(.tabs) .fchip{display:none}.fchip{margin-left:0}}

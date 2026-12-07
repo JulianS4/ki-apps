@@ -13,7 +13,7 @@ const avg = xs => { const v = xs.filter(x => x !== null); return v.length ? Math
 export function areaRows(s, { bits = true } = {}) {
   return `<ul class="sareas">${AREAS.map(([k, name]) => {
     const a = s.parts[k], v = a.v;
-    return `<li${v === null ? ' class="off"' : ''}><div class="sat"><b>${esc(name)}</b><span class="sw">${WEIGHTS[k]} %</span><b class="sv">${v === null ? '–' : v}</b></div>${pbar(v || 0, `${name}: ${v === null ? 'keine Daten' : v}`)}${bits ? `<p class="note">${a.bits.length ? a.bits.map(b => esc(b.text)).join(' · ') : 'keine Daten'}</p>` : ''}</li>`;
+    return `<li${v === null ? ' class="off"' : ''}><div class="sat"><b>${esc(name)}</b><span class="swt">${WEIGHTS[k]} %</span><b class="sv">${v === null ? '–' : v}</b></div>${pbar(v || 0, `${name}: ${v === null ? 'keine Daten' : v}`)}${bits ? `<p class="note">${a.bits.length ? a.bits.map(b => esc(b.text)).join(' · ') : 'keine Daten'}</p>` : ''}</li>`;
   }).join('')}</ul>`;
 }
 

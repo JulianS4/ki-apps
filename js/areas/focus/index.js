@@ -32,11 +32,13 @@ export function focusChip(ctx) {
   return `<a class="fchip" href="#fokus">${esc(t)}</a>`;
 }
 
-function refName(ctx, kind, ref) {
-  if (kind === 'projekt') { const p = db.find(ctx, 'project', ref); return p ? p.name : 'Projekt'; }
-  return ref || (kind === 'lernen' ? 'Lernen' : 'Sonstiges');
-}
 const kindName = k => (KINDS.find(x => x[0] === k) || KINDS[2])[1];
+// "Lernen · Mathe", "Projekt · Shop" – or the kind alone when nothing more was chosen.
+function label(ctx, kind, ref) {
+  const p = kind === 'projekt' && ref ? db.find(ctx, 'project', ref) : null, name = p ? p.name : kind === 'projekt' ? '' : ref;
+  return name ? `${kindName(kind)} · ${name}` : kindName(kind);
+}
+const tage = n => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
 
 function subjects(ctx) {
   const s = new Set([...db.list(ctx, 'exam'), ...db.list(ctx, 'stask')].map(x => x.subj).filter(Boolean));
@@ -44,7 +46,7 @@ function subjects(ctx) {
 }
 
 function runBox(ctx, r) {
-  const now = nowMs(ctx), what = `${kindName(r.kind)} · ${esc(refName(ctx, r.kind, r.ref))}${r.note ? ` · ${esc(r.note)}` : ''}`;
+  const now = nowMs(ctx), what = `${esc(label(ctx, r.kind, r.ref))}${r.note ? ` · ${esc(r.note)}` : ''}`;
   const phase = r.phase === 'work' ? (r.mode === 'pomo' ? `Fokus · Runde ${r.round}` : 'Fokus') : r.phase === 'break' ? (r.planMin === POMO.long ? 'Lange Pause' : 'Pause') : 'Pause vorbei';
   const btns = r.phase === 'work'
     ? `<button class="btn pri" type="button" data-a="${paused(r) ? 'fresume' : 'fpause'}">${paused(r) ? 'Weiter' : 'Pause'}</button><button class="btn" type="button" data-a="fcancel">Abbrechen</button>`
@@ -74,9 +76,9 @@ function stats(ctx) {
   const m = focusDays(ctx), t = ds(ctx.now()), mon = addDays(t, -dayIdx(ctx.now()));
   const today = m[t] || [], refs = byRef(m, mon, t);
   return `<section class="blk"><div class="bh"><h2>Deine Fokuszeit</h2><p>auf diesem Gerät und deinem Server</p></div>
-  <div class="ccard"><div class="kvs"><div><span>Heute</span><b>${fmtMin(dayMinutes(today))}</b></div><div><span>Diese Woche</span><b>${fmtMin(weekMinutes(m, mon))}</b></div><div><span>Serie</span><b>${focusStreak(m, t)} Tage</b></div></div>
-  ${refs.length ? `<h3>Diese Woche nach Thema</h3><ul class="mini">${refs.map(x => `<li><span class="nm">${esc(kindName(x.kind))} · ${esc(refName(ctx, x.kind, x.ref))}</span><b>${fmtMin(x.min)}</b></li>`).join('')}</ul>` : ''}
-  ${today.length ? `<h3>Heute</h3><ul class="mini">${today.map(s => `<li><span class="nm">${esc(s.start)} · ${esc(refName(ctx, s.kind, s.ref))}${s.note ? ` · ${esc(s.note)}` : ''}</span><b>${fmtMin(s.min)}</b></li>`).join('')}</ul>` : '<p class="note">Heute noch keine Fokuszeit.</p>'}
+  <div class="ccard"><div class="kvs"><div><span>Heute</span><b>${fmtMin(dayMinutes(today))}</b></div><div><span>Diese Woche</span><b>${fmtMin(weekMinutes(m, mon))}</b></div><div><span>Serie</span><b>${tage(focusStreak(m, t))}</b></div></div>
+  ${refs.length ? `<h3>Diese Woche nach Thema</h3><ul class="mini">${refs.map(x => `<li><span class="nm">${esc(label(ctx, x.kind, x.ref))}</span><b>${fmtMin(x.min)}</b></li>`).join('')}</ul>` : ''}
+  ${today.length ? `<h3>Heute</h3><ul class="mini">${today.map(s => `<li><span class="nm">${esc(s.start)} · ${esc(label(ctx, s.kind, s.ref))}${s.note ? ` · ${esc(s.note)}` : ''}</span><b>${fmtMin(s.min)}</b></li>`).join('')}</ul>` : '<p class="note">Heute noch keine Fokuszeit.</p>'}
   <p class="note">Fokuszeit zählt im Tages-Score bei Produktivität, Lernen und Projekte auch bei Lernen &amp; Karriere. <a href="#score">Tages-Score ›</a></p></div></section>`;
 }
 
