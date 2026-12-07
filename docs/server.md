@@ -30,7 +30,7 @@ Tipp: vorher in den Einstellungen ein Backup speichern.
 Finanzen, Aufgaben & Projekte, Business Log, Ausbildung, Agents, Wissen, Säulen-Check-ins,
 Training, Recovery, Ernährung, Routinen, Gewicht, Messungen und Quartals-Check.
 
-Bleibt auf dem Gerät: Akzentfarbe, Beispieldaten, Arena-Verbindung, Körperfotos und
+Bleibt auf dem Gerät: Akzentfarbe, Beispieldaten, Körperfotos und
 Vault-Anhänge (die kommen in einem eigenen Schritt in einen privaten Speicher).
 
 ## Wie der Abgleich arbeitet

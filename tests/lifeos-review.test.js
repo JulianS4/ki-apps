@@ -36,14 +36,6 @@ test('without an account the first action opens the account form', () => {
   assert.match(home.render({ area: 'cockpit' }, ctx), /data-a="fnew" data-s="account"/);
 });
 
-test('Uygar (arena only) sees no Life OS data sections in the settings', () => {
-  const ctx = mk();
-  ctx.store.set('arena.conn', { cfg: { apiKey: 'a', authDomain: 'b', projectId: 'c', appId: 'd' }, code: 'C'.repeat(22), player: 'uygar', key: 'U'.repeat(32) });
-  const html = settings.render({ area: 'settings' }, ctx);
-  assert.doesNotMatch(html, /Integrationen|Einträge löschen|Beispieldaten ansehen/);
-  assert.match(html, /Arena/);
-});
-
 test('with only foreign-currency accounts the overview never shows NaN', () => {
   const ctx = mk();
   db.upsert(ctx, 'account', { name: 'US', type: 'giro', cur: 'USD', bal: 100, asOf: '2026-11-20' });

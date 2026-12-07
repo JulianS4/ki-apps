@@ -32,7 +32,7 @@ die du in der App unter **Import** einspielst. Die App zeigt eine Vorschau und s
 ## Regeln
 
 - Jeder Import ersetzt, was dieselbe Quelle zuletzt gebracht hat. Was in der App angelegt wurde, bleibt.
-- Training, Recovery, Ernährung, Routinen, Körper, Arena und KI-Agents werden nie überschrieben.
+- Training, Recovery, Ernährung, Routinen, Körper und KI-Agents werden nie überschrieben.
 - Einträge aus Notion sind in der App nur zum Ansehen – geändert wird in Notion.
 - Obsidian-Notizen, die in der App geändert wurden, werden nicht still überschrieben (wie beim Vault-Import).
 - Gleiche Namen (Projekt, Konto, Kategorie) werden übernommen statt verdoppelt; Verknüpfungen bleiben.

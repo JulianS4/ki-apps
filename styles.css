@@ -320,34 +320,10 @@ textarea.tx{padding:10px 12px;min-height:80px;resize:vertical}
 /* a tick box in a form row sits left of its text, not above it; the photo size stays on its line */
 .fg label.wph{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px}
 .note:has(> .wph){display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
-/* Arena */
-.ascore{margin:4px 0 12px;font-size:26px;font-weight:700;font-stretch:100%;font-variant-numeric:tabular-nums}
-.atask{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px}
-.atask .at{flex:1 1 140px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.atask .at .note{margin:0}
-.atask>.note{margin:0}
-.atask .sub{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
-.atask .li{flex:1 1 100%;padding:0}
-.ayn{display:flex;gap:6px}
-.ayn .btn{min-width:64px}
-.aval{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--mut)}
-.list .aval .tx{width:6em;min-height:44px;height:auto;flex:none}
-.awk{width:100%;border-collapse:collapse;background:var(--card);border-radius:16px;overflow:hidden;font-variant-numeric:tabular-nums}
-.awk th,.awk td{padding:10px 14px;text-align:right;border-top:1px solid var(--line)}
-.awk th:first-child{text-align:left;font-weight:600}
-.awk thead th{border-top:0;color:var(--mut);font-size:13px}
-.awk tfoot th,.awk tfoot td{font-weight:700}
-.alead{font-weight:700;margin:10px 2px}
-.ahist li{padding:12px 14px}
 .wph+span,.prose textarea.tx{font-size:16px}
 .prose textarea.tx{width:100%;box-sizing:border-box;font-family:ui-monospace,Menlo,monospace;font-size:14px}
 .prose input.tx[readonly]{width:100%;box-sizing:border-box;font-size:13px;color:var(--mut)}
 .blk textarea.tx{width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px}
-.awk .lnk{background:none;border:0;padding:6px 0;color:inherit;font:inherit;font-weight:600;cursor:pointer;min-height:36px}
-.atask select.tx{width:auto;min-height:44px}
-.list .atask .aunit{width:7em;min-height:44px;flex:none}
-.atask .li{flex-wrap:wrap}
-.atask .li select.tx{flex:1 1 100%}
 /* Cockpit: wider on desktop, one navigation row, cards in a grid */
 :root{--cx:var(--acc)}
 body.cx .wrap{max-width:1120px}
@@ -476,7 +452,7 @@ header.top .home{display:inline-flex;align-items:center;justify-content:center;m
 .bnav a span,.bnav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bnav .on{color:var(--nav-ink);background:var(--nav-on)}
 .bnav a:focus-visible,.bnav button:focus-visible,.side a:focus-visible{outline:3px solid var(--g5);outline-offset:-3px}
-body:has(#bar.on) .bnav,body.solo .bnav,body.solo .side{display:none}
+body:has(#bar.on) .bnav{display:none}
 #toast{background:var(--g2);color:var(--g6)}
 /* "Mehr" sheet */
 dialog.more{margin:auto 0 0;width:100%;max-width:none;max-height:85vh;border:0;border-radius:20px 20px 0 0;padding:18px max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--card);color:var(--ink)}
@@ -658,7 +634,6 @@ a.back{color:var(--mut);font-weight:600;font-size:15px;margin-top:8px}
 .per .cust{flex:1 1 100%;flex-wrap:nowrap}
 .per .cust .tx{width:auto;flex:1 1 0;min-width:0;padding:0 8px}
 
-@media(min-width:900px){body.solo{padding-left:0}body.solo #bar,body.solo .sheet{left:0}}
 
 /* Wissen: graph, file list, vault import, Markdown, and "Aus deinem Wissen" in every area */
 .kgw{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -821,8 +796,6 @@ body{background:radial-gradient(900px 520px at 92% -10%,rgb(var(--ac-rgb)/.14),t
   .side a.on .ic{filter:drop-shadow(0 0 6px rgb(var(--hi-rgb)/.7))}
   .side .sl.end{border-top-color:var(--edge)}
   #bar,.sheet{left:252px}
-  body.solo{padding-left:0}
-  body.solo #bar,body.solo .sheet{left:0}
 }
 @media(max-width:899px){
   .bnav{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));padding:6px;border-radius:24px;background:rgb(var(--bg1-rgb)/.86);border:1px solid var(--edge);box-shadow:0 18px 40px -12px rgb(0 0 0/.8);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
@@ -1113,7 +1086,6 @@ details.tdone>summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8p
   body{padding-left:276px}
   .side{width:252px}
   #bar,.sheet{left:276px}
-  body.solo{padding-left:0}body.solo #bar,body.solo .sheet{left:0}
 }
 /* the muscle figure: dark body, muscle groups glow in the accent by this week's sets */
 .mwrap{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:22px;align-items:center}

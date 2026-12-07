@@ -36,6 +36,8 @@ export function migrateToRecovery(sess, rec) {
 }
 
 export function runMigrations(store) {
+  // The arena (Firebase points contest) was removed: its access and cache leave the device.
+  ['arena.conn', 'arena.cache', 'app.full'].forEach(k => store.remove(k));
   const r = migrateToRecovery(store.get('train.sess', {}), { mobility: store.get('rec.mobility', {}), weekly: store.get('rec.weekly', {}) });
   if (r.moved === 0) return 0;
   // Sessions lose their old fields only after Recovery has saved them; with

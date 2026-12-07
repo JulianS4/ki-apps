@@ -1,7 +1,7 @@
 // Life-OS-Import: one file that Claude builds from Notion (accounts, budget, projects,
 // business log, pillar check-ins, text pages) and Obsidian (notes). Each import replaces
 // what the same source brought last time; entries made in the app and the app's own
-// areas (training, recovery, food, routines, body, arena) are never touched.
+// areas (training, recovery, food, routines, body) are never touched.
 import { ds } from '../../core/dates.js';
 import { STORAGE_FAILED } from '../../core/backup.js';
 import * as db from './db.js';

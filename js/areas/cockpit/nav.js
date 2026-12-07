@@ -12,7 +12,6 @@ const P = {
   health: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/><path d="M7 12h2.5l1.2-2.5 2 5 1.3-2.5H17"/>',
   training: '<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',
   recovery: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
-  arena: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a2.5 2.5 0 0 0 3 4M16 6h3a2.5 2.5 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/>',
   agents: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9h3.5M2.5 15h3.5M18 9h3.5M18 15h3.5"/>',
   notes: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
@@ -28,7 +27,7 @@ export const GROUPS = [
   ['', [['cockpit', '#uebersicht', 'Übersicht'], ['score', '#score', 'Tages-Score']]],
   ['Planen', [['tasks', '#aufgaben', 'Aufgaben & Projekte'], ['calendar', '#kalender', 'Kalender & Routinen'], ['focus', '#fokus', 'Fokus'], ['goals', '#ziele', 'Ziele & Rückblicke']]],
   ['Geld & Arbeit', [['finance', '#finanzen', 'Finanzen & Investments'], ['school', '#ausbildung', 'Arbeit & Lernen']]],
-  ['Körper', [['food', '#ernaehrung', 'Ernährung'], ['health', '#koerper', 'Gesundheit'], ['training', '#training', 'Training'], ['recovery', '#recovery', 'Recovery'], ['arena', '#arena', 'Arena']]],
+  ['Körper', [['food', '#ernaehrung', 'Ernährung'], ['health', '#koerper', 'Gesundheit'], ['training', '#training', 'Training'], ['recovery', '#recovery', 'Recovery']]],
   ['Kopf & KI', [['notes', '#wissen', 'Wissen'], ['agents', '#agents', 'KI-Agents']]],
 ];
 export const NAV = GROUPS.flatMap(g => g[1]);

@@ -33,7 +33,7 @@ function sourcesHtml(ctx) {
   return `<section class="blk"><div class="bh"><h2>Quellen</h2><p>${any ? 'automatisch alle 15 Minuten' : 'so aktuell wie die letzte Datei'}</p></div><div class="cgrid">
   ${card('Notion', n, counts || (n ? 'keine Einträge' : 'Konten, Budget, Projekte, Business Log und Säulen-Check-in'), auto.notion)}
   ${card('Obsidian', o, o ? `${esc(o.name || 'Vault')} · ${plural(o.notes || 0, 'Notiz', 'Notizen')}` : 'Notizen für Wissen und das 3D-Gehirn', auto.obsidian)}</div>
-  <p class="note">Was nur die App hat – Training, Recovery, Ernährung, Routinen, Körper und Arena – bleibt bei jedem Import unberührt. Einträge aus Notion änderst du in Notion; <span>${auto.notion ? 'der nächste Abgleich bringt sie mit.' : 'die nächste Datei bringt sie mit.'}</span>${auto.obsidian ? ' <span>Obsidian kommt vom PC, sobald er läuft.</span>' : ''}</p></section>`;
+  <p class="note">Was nur die App hat – Training, Recovery, Ernährung, Routinen und Körper – bleibt bei jedem Import unberührt. Einträge aus Notion änderst du in Notion; <span>${auto.notion ? 'der nächste Abgleich bringt sie mit.' : 'die nächste Datei bringt sie mit.'}</span>${auto.obsidian ? ' <span>Obsidian kommt vom PC, sobald er läuft.</span>' : ''}</p></section>`;
 }
 
 function previewHtml(ctx) {

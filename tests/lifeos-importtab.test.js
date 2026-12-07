@@ -43,7 +43,7 @@ test('the page says where the data comes from and what stays untouched', () => {
   const html = page.render(R, mk());
   assert.match(html, /<h1>Import<\/h1>/);
   assert.match(html, /Notion[\s\S]*Noch nicht eingespielt[\s\S]*Obsidian[\s\S]*Noch nicht eingespielt/);
-  assert.match(html, /Training, Recovery, Ernährung, Routinen, Körper und Arena/);
+  assert.match(html, /Training, Recovery, Ernährung, Routinen und Körper/);
   assert.match(html, /<input id="lifef"[^>]*type="file"[^>]*accept="\.json/);
   assert.match(html, /<textarea[^>]*data-a="lpaste"/);
   assert.match(html, /Weitere Wege[\s\S]*Bank-Umsätze als CSV[\s\S]*id="csvf"[\s\S]*Obsidian-Vault als ZIP[\s\S]*id="vaultf"/);

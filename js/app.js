@@ -14,8 +14,6 @@ import * as recovery from './areas/recovery/index.js';
 import * as food from './areas/food/index.js';
 import * as routines from './areas/routines/index.js';
 import * as body from './areas/body/index.js';
-import * as arena from './areas/arena/index.js';
-import { arenaOnly } from './areas/arena/index.js';
 import * as cockpit from './areas/cockpit/home.js';
 import * as finance from './areas/cockpit/finance.js';
 import * as school from './areas/cockpit/school.js';
@@ -38,8 +36,8 @@ const $ = s => document.querySelector(s);
 // the app runs on memory and says so, because nothing survives a restart.
 const { backend, persistent } = pickBackend(() => window.localStorage);
 
-const AREAS = { training, recovery, food, routines, body, arena, settings, cockpit, finance, school, projects, agents, notes, integrations, import: importPage, calendar, goals, score, focus };
-const TITLES = { training: 'Training', recovery: 'Recovery', food: 'Ernährung', routines: 'Routinen', body: 'Gesundheit', arena: 'Arena' };
+const AREAS = { training, recovery, food, routines, body, settings, cockpit, finance, school, projects, agents, notes, integrations, import: importPage, calendar, goals, score, focus };
+const TITLES = { training: 'Training', recovery: 'Recovery', food: 'Ernährung', routines: 'Routinen', body: 'Gesundheit' };
 let toastT = null, current = null, needs = false, rzT = null, syncT = null;
 const raw = createStore(backend);
 const pos = {};
@@ -66,10 +64,7 @@ const ctx = {
 // The top bar: the app name on phones, or the name of a body/health area;
 // an area may add its own tabs on the right.
 function header(route, area) {
-  const solo = arenaOnly(ctx.store);
-  const left = route.area === 'arena' && solo ? '<span class="brand">Arena</span>'
-    : route.area === 'settings' && solo ? '<a class="home" href="#arena" aria-label="Zurück zur Arena">‹</a><span class="brand">Einstellungen</span>'
-    : TITLES[route.area] ? `<span class="brand">${TITLES[route.area]}</span>`
+  const left = TITLES[route.area] ? `<span class="brand">${TITLES[route.area]}</span>`
       : '<a class="brand m" href="#uebersicht">Life OS</a>';
   const right = area.header ? area.header(route, ctx) : '';
   // a running focus timer shows on every other page
@@ -82,13 +77,10 @@ function render() {
   if (ae && /INPUT|TEXTAREA/.test(ae.tagName) && ae.closest('#main')) { needs = true; return; }
   needs = false;
   const route = parseRoute(location.hash), area = AREAS[route.area];
-  // Uygar sees only the arena (and settings) until he shows everything.
-  if (arenaOnly(ctx.store) && route.area !== 'arena' && route.area !== 'settings') { location.replace('#arena'); return; }
   focus.catchUp(ctx);
   current = { route, area };
   const key = navKey(route);
   document.body.classList.toggle('wide', FAMILY.includes(route.area) || route.area === 'settings');
-  document.body.classList.toggle('solo', arenaOnly(ctx.store));
   $('#side').innerHTML = sideNav(key);
   $('#bnav').innerHTML = bottomNav(key);
   $('#top').innerHTML = header(route, area);
