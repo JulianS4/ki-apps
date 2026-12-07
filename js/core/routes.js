@@ -18,7 +18,7 @@ function recoveryRoute(sub) {
 }
 
 const FOOD_VIEWS = { gerichte: 'dishes', einkauf: 'shop' };
-const ROUT_VIEWS = { grandpa: 'grandpa', halterung: 'holder' };
+const ROUT_VIEWS = { grandpa: 'grandpa', halterung: 'holder', gewohnheiten: 'habits' };
 const ARENA_VIEWS = { woche: 'week', verlauf: 'history' };
 function arenaRoute(sub) {
   const [p, q] = sub.split('?');
@@ -45,6 +45,8 @@ function cockpitRoute(h) {
   if (h === 'arbeit') return { area: 'school', view: 'overview' };
   if (h === 'business-log') return { area: 'projects', view: 'log' };
   if (h === 'agents') return { area: 'agents' };
+  if ((s = sub(h, 'score')) !== null) return { area: 'score', day: /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null };
+  if (h === 'fokus') return { area: 'focus' };
   if (h === 'import') return { area: 'import' };
   if (h === 'integrationen') return { area: 'settings' };
   if ((s = sub(h, 'finanzen')) !== null) return { area: 'finance', view: FIN_VIEWS[s] || 'overview' };

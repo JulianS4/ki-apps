@@ -27,7 +27,7 @@ test('the new areas have their own addresses, and the new names have aliases', (
 });
 
 test('the navigation names the areas in groups and marks where you are', () => {
-  assert.deepEqual(NAV.map(n => n[2]), ['Übersicht', 'Aufgaben & Projekte', 'Kalender & Routinen', 'Ziele & Rückblicke', 'Finanzen & Investments', 'Arbeit & Lernen',
+  assert.deepEqual(NAV.map(n => n[2]), ['Übersicht', 'Tages-Score', 'Aufgaben & Projekte', 'Kalender & Routinen', 'Fokus', 'Ziele & Rückblicke', 'Finanzen & Investments', 'Arbeit & Lernen',
     'Ernährung', 'Gesundheit', 'Training', 'Recovery', 'Arena', 'Wissen', 'KI-Agents']);
   assert.deepEqual(GROUPS.map(g => g[0]), ['', 'Planen', 'Geld & Arbeit', 'Körper', 'Kopf & KI']);
   const keys = { projects: 'tasks', routines: 'calendar', calendar: 'calendar', goals: 'goals', body: 'health', food: 'food', training: 'training', recovery: 'recovery', arena: 'arena', school: 'school', settings: 'settings', notes: 'notes' };

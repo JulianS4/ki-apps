@@ -8,6 +8,7 @@ import { timerState, startRun, toggleRun, stopRun, runOf, activeRun, mountRun, u
 import { GRANDPA, GRANDPA_END, MORNING, EVENING, PACK } from './data.js';
 import { routineFor, progress, activeStep, cleanSteps, cleanPack } from './logic.js';
 import { todayView, holderView } from './view.js';
+import { habitsView, habitsClick, habitsInput, habitsLeave } from './habitsview.js';
 
 const p2 = n => String(n).padStart(2, '0');
 export const dayOf = ctx => ds(ctx.now());
@@ -104,6 +105,7 @@ function leaveHolder() {
 export function onNavigate(next) {
   open.pack = false;
   open.yest = false;
+  habitsLeave();
   editing = null;
   confirm = false;
   if (!(next && next.area === 'routines' && next.view === 'holder')) leaveHolder();
@@ -113,7 +115,7 @@ export function onNavigate(next) {
 
 export function header(route) {
   const v = route.view, tab = (h, l, on) => `<a href="${h}"${on ? ' class="on"' : ''}>${l}</a>`;
-  return `<nav class="tabs">${tab('#kalender', 'Kalender', false)}${tab('#routinen', 'Tag', v !== 'holder')}${tab('#routinen/halterung', 'Halterung', v === 'holder')}</nav>`;
+  return `<nav class="tabs">${tab('#kalender', 'Kalender', false)}${tab('#routinen', 'Tag', v !== 'holder' && v !== 'habits')}${tab('#routinen/gewohnheiten', 'Gewohnheiten', v === 'habits')}${tab('#routinen/halterung', 'Halterung', v === 'holder')}</nav>`;
 }
 
 function routineVM(ctx, kind, d) {
@@ -140,6 +142,7 @@ export function render(route, ctx) {
       doneToday: ticksOf(ctx, d).morgen.grandpa === true,
     });
   }
+  if (route.view === 'habits') return habitsView(ctx);
   if (route.view === 'holder') return holderView({ day: dayOf(ctx), active: activeStep(dayOf(ctx), timeOf(ctx), steps(ctx)) });
   return todayView(todayVM(ctx));
 }
@@ -158,6 +161,8 @@ export function onClick(e, route, ctx) {
   const t = e.target.closest('[data-a]');
   if (!t) return;
   const a = t.dataset.a, k = t.dataset.k;
+  if (a === 'harchopen' && e.preventDefault) e.preventDefault();
+  if (habitsClick(t, ctx)) { ctx.rerender(); return; }
   if (a === 'all' && KINDS.includes(k)) { completeRoutine(ctx, k, dayOf(ctx)); ctx.rerender(); }
   if (a === 'yall') { completeRoutine(ctx, 'abend', addDays(dayOf(ctx), -1)); ctx.rerender(); }
   // Editing the lists
@@ -198,6 +203,7 @@ function tickDay(ctx, raw) {
 
 // Typing: saved as you go, without redrawing (keeps the keyboard open).
 export function onInput(e, route, ctx) {
+  if (habitsInput(e)) return;
   const t = e.target, a = t.dataset && t.dataset.a;
   if (a === 'rt' && KINDS.includes(t.dataset.k)) editSteps(ctx, t.dataset.k, l => l.map(s => (s.id === t.dataset.id ? { ...s, title: t.value } : s)));
   if (a === 'pn' && t.dataset.cat) editPack(ctx, l => inCat(l, t.dataset.cat, items => items.map(i => (i.id === t.dataset.id ? { ...i, name: t.value } : i))));

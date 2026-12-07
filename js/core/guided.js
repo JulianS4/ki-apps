@@ -23,7 +23,7 @@ export const mss = sec => { const s = Math.max(0, Math.ceil(sec)); return Math.f
 /* ---------- runner ---------- */
 let run = null, actx = null;
 
-const beep = () => {
+export const beep = () => {
   try {
     if (!actx) return;
     [0, .25].forEach(o => { const os = actx.createOscillator(), g = actx.createGain(); os.frequency.value = 880; g.gain.value = .15; os.connect(g).connect(actx.destination); os.start(actx.currentTime + o); os.stop(actx.currentTime + o + .15); });

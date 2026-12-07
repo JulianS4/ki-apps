@@ -26,8 +26,11 @@ import * as integrations from './areas/cockpit/integrations.js';
 import * as importPage from './areas/cockpit/imports.js';
 import * as calendar from './areas/cockpit/calendar.js';
 import * as goals from './areas/cockpit/goals.js';
+import * as score from './areas/score/index.js';
+import * as focus from './areas/focus/index.js';
 import { FAMILY } from './areas/cockpit/ui.js';
 import { navKey, sideNav, bottomNav, moreList } from './areas/cockpit/nav.js';
+import { beep } from './core/guided.js';
 
 const $ = s => document.querySelector(s);
 
@@ -35,7 +38,7 @@ const $ = s => document.querySelector(s);
 // the app runs on memory and says so, because nothing survives a restart.
 const { backend, persistent } = pickBackend(() => window.localStorage);
 
-const AREAS = { training, recovery, food, routines, body, arena, settings, cockpit, finance, school, projects, agents, notes, integrations, import: importPage, calendar, goals };
+const AREAS = { training, recovery, food, routines, body, arena, settings, cockpit, finance, school, projects, agents, notes, integrations, import: importPage, calendar, goals, score, focus };
 const TITLES = { training: 'Training', recovery: 'Recovery', food: 'Ernährung', routines: 'Routinen', body: 'Gesundheit', arena: 'Arena' };
 let toastT = null, current = null, needs = false, rzT = null, syncT = null;
 const raw = createStore(backend);
@@ -69,7 +72,9 @@ function header(route, area) {
     : TITLES[route.area] ? `<span class="brand">${TITLES[route.area]}</span>`
       : '<a class="brand m" href="#uebersicht">Life OS</a>';
   const right = area.header ? area.header(route, ctx) : '';
-  return `<div class="lead">${left}</div>${right}`;
+  // a running focus timer shows on every other page
+  const chip = route.area === 'focus' ? '' : focus.focusChip(ctx);
+  return `<div class="lead">${left}${chip}</div>${right}`;
 }
 
 function render() {
@@ -79,6 +84,7 @@ function render() {
   const route = parseRoute(location.hash), area = AREAS[route.area];
   // Uygar sees only the arena (and settings) until he shows everything.
   if (arenaOnly(ctx.store) && route.area !== 'arena' && route.area !== 'settings') { location.replace('#arena'); return; }
+  focus.catchUp(ctx);
   current = { route, area };
   const key = navKey(route);
   document.body.classList.toggle('wide', FAMILY.includes(route.area) || route.area === 'settings');
@@ -140,6 +146,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { re
 addEventListener('pagehide', () => ctx.cloud.syncNow());
 setInterval(() => { if (!document.hidden) ctx.cloud.syncNow(); }, 60000);
 setInterval(() => { if (!document.hidden && current && (current.route.area === 'cockpit' || current.route.area === 'calendar')) render(); }, 60000);
+// A focus phase that ends while another page is open is saved (and heard) there too.
+setInterval(() => { if (!document.hidden && current && current.route.area !== 'focus' && focus.catchUp(ctx)) { beep(); render(); } }, 15000);
 
 // The server (if set up): settings redraw on each step; pulled changes reload the areas.
 ctx.cloud = createCloud({ raw, onChange: () => { if (current && current.route.area === 'settings') render(); }, reloadAll: () => { ctx.reloadAll(); render(); }, afterSync: () => {

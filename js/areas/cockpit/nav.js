@@ -17,14 +17,16 @@ const P = {
   notes: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
   import: '<path d="M12 3v11"/><path d="M7.5 9.5L12 14l4.5-4.5"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+  score: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.3"/>',
+  focus: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9.5 2.5h5M12 2.5v2.5"/>',
   more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
 };
 export const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${P[k] || ''}</svg>`;
 
 // [key, address, name] per area, in groups; the group name heads its part of the sidebar.
 export const GROUPS = [
-  ['', [['cockpit', '#uebersicht', 'Übersicht']]],
-  ['Planen', [['tasks', '#aufgaben', 'Aufgaben & Projekte'], ['calendar', '#kalender', 'Kalender & Routinen'], ['goals', '#ziele', 'Ziele & Rückblicke']]],
+  ['', [['cockpit', '#uebersicht', 'Übersicht'], ['score', '#score', 'Tages-Score']]],
+  ['Planen', [['tasks', '#aufgaben', 'Aufgaben & Projekte'], ['calendar', '#kalender', 'Kalender & Routinen'], ['focus', '#fokus', 'Fokus'], ['goals', '#ziele', 'Ziele & Rückblicke']]],
   ['Geld & Arbeit', [['finance', '#finanzen', 'Finanzen & Investments'], ['school', '#ausbildung', 'Arbeit & Lernen']]],
   ['Körper', [['food', '#ernaehrung', 'Ernährung'], ['health', '#koerper', 'Gesundheit'], ['training', '#training', 'Training'], ['recovery', '#recovery', 'Recovery'], ['arena', '#arena', 'Arena']]],
   ['Kopf & KI', [['notes', '#wissen', 'Wissen'], ['agents', '#agents', 'KI-Agents']]],

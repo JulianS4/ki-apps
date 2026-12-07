@@ -24,6 +24,11 @@ import { fmtNum } from '../body/logic.js';
 import { toGoal } from '../body/view.js';
 import { weekLoad, muscleFigure } from '../training/muscles.js';
 import { DEF } from '../training/plan-default.js';
+import { scoreFor, history } from '../score/data.js';
+import { scoreRing, fromLine, areaRows } from '../score/index.js';
+import { habits, habitMap, plannedOn } from '../routines/habits.js';
+import { habitBtn, habitsClick } from '../routines/habitsview.js';
+import { focusDays, dayMinutes } from '../focus/logic.js';
 
 export const inDays = n => (n === 0 ? 'heute' : n === 1 ? 'morgen' : n < 0 ? 'vorbei' : `in ${n} Tagen`);
 export const fmtGrade = g => g.toFixed(Math.round(g * 100) % 10 ? 2 : 1).replace('.', ',');
@@ -73,7 +78,7 @@ const agendaHtml = items => `<ul class="agenda">${items.map(x => `<li${x.att ? '
 
 // One tile: title, the way to its area, the measure, and a foot with the source.
 // HUD numbering of the tiles, like the readouts of a cockpit display.
-const NUM = { agenda: '01', money: '02', month: '03', train: '04', food: '05', recovery: '06', health: '07', school: '08', projects: '09', log: '10', agents: '11', pillars: '12', wissen: '13' };
+const NUM = { agenda: '01', score: '02', money: '03', month: '04', train: '05', food: '06', recovery: '07', health: '08', school: '09', projects: '10', log: '11', agents: '12', pillars: '13', wissen: '14' };
 const tile = (k, title, href, go, body, foot = '') => `<section class="w w-${k}" data-w="${k}" aria-labelledby="w-${k}"><div class="wh"><h2 id="w-${k}"><span class="wn" aria-hidden="true">${NUM[k] || ''}</span>${title}</h2>${href ? `<a class="wgo" href="${href}">${go} <span aria-hidden="true">›</span></a>` : ''}</div><div class="wb">${body}</div>${foot ? `<div class="wf">${foot}</div>` : ''}</section>`;
 
 // Net worth over time as a soft line; the shape only, no amounts.
@@ -83,6 +88,19 @@ function spark(series) {
   const pts = series.map((p, i) => [(i / (series.length - 1)) * w, h - 6 - ((p.c - lo) / span) * (h - 14)]);
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' '), up = ys[ys.length - 1] >= ys[0];
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Vermögensverlauf seit ${dshort(series[0].date)}: ${up ? 'gestiegen' : 'gesunken'}"><path class="sa" d="${line} L${w} ${h} L0 ${h} Z"/><path class="sl" d="${line}"/></svg>`;
+}
+
+// Tages-Score: the ring, the five areas, the week, today's focus and the habits due today.
+function scoreTile(ctx, t) {
+  const s = safe(() => scoreFor(ctx, t));
+  if (!s) return tile('score', 'Tages-Score', '#score', 'Öffnen', '<p class="note">Keine Daten.</p>');
+  const week = safe(() => history(ctx, t, 7)) || [], map = habitMap(ctx), due = habits(ctx).filter(h => !h.arch && plannedOn(h, t));
+  const fmin = dayMinutes(focusDays(ctx)[t]);
+  const wk = week.some(h => h.score !== null) ? pills(week.map(h => ({ label: dshort(h.day).replace(/\.$/, ''), long: dfmt(h.day), v: h.score || 0 })), { label: 'Tages-Score der letzten 7 Tage' }) : '';
+  const hb = due.length ? `<div class="hbtns">${due.map(h => habitBtn(h, !!(map[t] && map[t][h.id]), t)).join('')}</div>` : `<p class="note"><a href="#routinen/gewohnheiten">Gewohnheiten anlegen ›</a></p>`;
+  const body = `<div class="sgrid"><div class="sring">${scoreRing(s)}<p class="note">${fromLine(s)}</p></div>${areaRows(s, { bits: false })}
+  <div class="sside">${wk}<p class="note">Fokus heute ${fmin} min · <a href="#fokus">Timer ›</a></p>${hb}</div></div>`;
+  return tile('score', 'Tages-Score', '#score', 'Details', body, 'aus Training, Recovery, Ernährung, Aufgaben, Fokus, Budget, Routinen und Gewohnheiten');
 }
 
 function moneyTile(ctx) {
@@ -203,11 +221,12 @@ export function render(route, ctx) {
   return `${banner(ctx)}<div class="hero dhead"><div><p class="k">${dateLine}</p><h1>${greet(now.getHours())}</h1><p class="m">${items.length ? `${items.length} ${items.length === 1 ? 'Punkt steht' : 'Punkte stehen'} an.` : 'Heute ist nichts Dringendes offen.'}</p>
   <p class="hudl"><i aria-hidden="true"></i>System bereit · ${ctx.store.get('sync.last') ? `abgeglichen ${new Date(ctx.store.get('sync.last')).toTimeString().slice(0, 5)}` : 'alle Daten lokal'} · Stand ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}</p></div>
   <button class="btn sm" type="button" data-a="shown" aria-pressed="${amountsShown()}">${amountsShown() ? 'Beträge verbergen' : 'Beträge zeigen'}</button></div>${intro}${formIf(ctx, 'account')}
-  <div class="bento">${tile('agenda', 'Jetzt wichtig', '', '', agendaHtml(items))}${moneyTile(ctx)}${monthTile(ctx, t)}${trainTile(ctx)}${foodTile(ctx)}${recoveryTile(ctx)}${healthTile(ctx)}${schoolTile(ctx, t)}${projectsTile(ctx, t)}${logTile(ctx, t)}${agentsTile(ctx)}${pillarsTile(ctx)}${wissenTile(ctx)}</div>
+  <div class="bento">${tile('agenda', 'Jetzt wichtig', '', '', agendaHtml(items))}${scoreTile(ctx, t)}${moneyTile(ctx)}${monthTile(ctx, t)}${trainTile(ctx)}${foodTile(ctx)}${recoveryTile(ctx)}${healthTile(ctx)}${schoolTile(ctx, t)}${projectsTile(ctx, t)}${logTile(ctx, t)}${agentsTile(ctx)}${pillarsTile(ctx)}${wissenTile(ctx)}</div>
   ${formIf(ctx, 'note')}${knowledgeBox(ctx, { id: 'home' })}`;
 }
 export function onClick(e, route, ctx) {
   const t = target(e);
+  if (t && t.dataset.a === 'habit') { habitsClick(t, ctx); ctx.rerender(); return; }
   if (t) common(t, ctx);
 }
 // Forms on this page (first account, a note from the knowledge box) and the box's search.
