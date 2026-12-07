@@ -33,7 +33,7 @@ export function line(pts, { normal = null, fmt = String, label = '' } = {}) {
   const band = normal ? `<rect class="nb" x="0" width="${W}" y="${y(normal.avg + normal.sd).toFixed(1)}" height="${Math.max(2, y(normal.avg - normal.sd) - y(normal.avg + normal.sd)).toFixed(1)}" rx="4"/>` : '';
   const li = pts.reduce((a, p, i) => (p.v !== null ? i : a), -1);
   const dots = pts.map((p, i) => (p.v === null ? '' : `<circle class="${i === li ? 'on' : 'hit'}" cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${i === li ? 4 : 7}"><title>${esc(dfmt(p.d))}: ${esc(fmt(p.v))}</title></circle>`)).join('');
-  return `<svg class="mg ln" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}: ${esc(say(pts, fmt))}">${band}<path class="lp" d="${d}"/>${dots}</svg>
+  return `<svg class="mg mgl" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}: ${esc(say(pts, fmt))}">${band}<path class="lp" d="${d}"/>${dots}</svg>
   <div class="mgx ends" aria-hidden="true"><span>${dshort(pts[0].d)}</span><span>${dshort(pts[pts.length - 1].d)}</span></div>`;
 }
 
@@ -48,8 +48,8 @@ function vd(o) {
 const when = (d, today, word) => (d === today ? word : dfmt(d));
 
 function sleepCard(s, today) {
-  if (!s.last) return '<div class="card fgc"><p class="k">Schlaf</p><p class="note">Noch keine Nacht von der Uhr.</p></div>';
-  return `<div class="card fgc"><p class="k">Schlaf</p><div class="fgv"><b>${hm(s.last.v)}</b>${vd(s)}</div>
+  if (!s.last) return '<div class="card fgc fs"><p class="k">Schlaf</p><p class="note">Noch keine Nacht von der Uhr.</p></div>';
+  return `<div class="card fgc fs"><p class="k">Schlaf</p><div class="fgv"><b>${hm(s.last.v)}</b>${vd(s)}</div>
   <span>${esc(when(s.last.d, today, 'letzte Nacht'))}${s.normal ? ` · normal ${hm(s.normal.avg)}` : ''}</span>
   ${bars(s.bars, { goal: 480, fmt: hm, label: 'Schlaf, letzte 7 Nächte' })}<span class="note">Linie: 8 h</span></div>`;
 }
@@ -62,12 +62,12 @@ function recRow(o, name, unit, fmt, today) {
 }
 function recoveryCard(g, today) {
   const rows = recRow(g.rhr, 'Ruhepuls', 'bpm', v => String(Math.round(v)), today) + recRow(g.hrv, 'HRV', 'ms', comma, today);
-  return `<div class="card fgc"><p class="k">Erholung</p>${rows || '<p class="note">Noch kein Ruhepuls und keine HRV von der Uhr.</p>'}${g.rhr.normal || g.hrv.normal ? '<span class="note">Grau: dein Normalbereich der letzten 30 Tage</span>' : ''}</div>`;
+  return `<div class="card fgc fr"><p class="k">Erholung</p>${rows || '<p class="note">Noch kein Ruhepuls und keine HRV von der Uhr.</p>'}${g.rhr.normal || g.hrv.normal ? '<span class="note">Grau: dein Normalbereich der letzten 30 Tage</span>' : ''}</div>`;
 }
 
 function moveCard(s, today) {
-  if (!s.last) return '<div class="card fgc"><p class="k">Bewegung</p><p class="note">Noch keine Schritte von der Uhr.</p></div>';
-  return `<div class="card fgc"><p class="k">Bewegung</p><div class="fgv"><b>${de(s.last.v)} Schritte</b>${vd(s)}</div>
+  if (!s.last) return '<div class="card fgc fm"><p class="k">Bewegung</p><p class="note">Noch keine Schritte von der Uhr.</p></div>';
+  return `<div class="card fgc fm"><p class="k">Bewegung</p><div class="fgv"><b>${de(s.last.v)} Schritte</b>${vd(s)}</div>
   <span>${s.today ? 'heute bisher' : esc(dfmt(s.last.d))}${s.normal ? ` · normal ${de(s.normal.avg)}` : ''}</span>
   ${bars(s.bars, { goal: 8000, fmt: v => `${de(v)} Schritte`, label: 'Schritte, letzte 7 Tage' })}<span class="note">Linie: 8.000 Schritte</span></div>`;
 }
